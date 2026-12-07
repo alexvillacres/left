@@ -79,10 +79,10 @@ struct MonthDurationPicker: View {
                 }
                 .foregroundStyle(Color.leftAccent)
             }
-            .font(.system(size: 15))
+            .font(.dmSans(.subheadline))
         } else if startsOn != nil {
             Text("Tap another month to set an end")
-                .font(.system(size: 15))
+                .font(.dmSans(.subheadline))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -100,11 +100,11 @@ struct MonthDurationPicker: View {
         } label: {
             VStack(spacing: 1) {
                 Text(month.formatted(.dateTime.month(.abbreviated)))
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.dmSans(.body, weight: .medium))
                     .foregroundStyle(endpoint ? Color.leftTextOnAccent : Color.primary)
 
                 Text(month.formatted(.dateTime.year()))
-                    .font(.system(size: 13))
+                    .font(.dmSans(.footnote))
                     .foregroundStyle(endpoint ? Color.leftTextOnAccent : Color.secondary)
             }
             .frame(maxWidth: .infinity)

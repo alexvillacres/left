@@ -32,10 +32,8 @@ extension Font {
 
     private static func dmSansName(for weight: Weight) -> String {
         switch weight {
-        case .medium:
+        case .medium, .semibold, .bold, .heavy, .black:
             return "DMSans-Medium"
-        case .semibold, .bold, .heavy, .black:
-            return "DMSans-Bold"
         default:
             return "DMSans-Regular"
         }
