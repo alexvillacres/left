@@ -48,23 +48,6 @@ catch-up totals remain counted once on their recorded date, retain their range
 labels, and can be edited through the normal spending editor. Persisted fields
 and JSON backup support remain for compatibility.
 
-### Weekly report
-
-Held out of the first release (DECISIONS 035). The behavior below describes the
-current build.
-
-On the first open of a new Monday–Sunday week, on whatever day that is, a
-ticket appears over Today showing last week's leftover: the allowance earned on
-that week's active days minus the spending dated inside it. Carry and earlier
-rollover are left out, so the number describes that week alone. It is rounded
-down to whole dollars and paired with something that amount could buy.
-“Tear it off” dismisses it. Each week is shown once and cannot be revisited;
-skipped weeks do not pile up.
-
-There is no report for a week with no active plan days, a week whose plan was
-still waiting on income, or a leftover under $4, including zero and overspent
-weeks, until that ticket is designed.
-
 ### Monthly planning and income
 
 Income sources ask whether the amount repeats next month or needs a new amount
@@ -127,8 +110,6 @@ These questions still need product decisions:
   focus, Dynamic Type, dismissal, and Reduce Motion behavior.
 - **Guidance and onboarding:** contextual explainers and exploring before setup
   remain opportunities, not approved launch blockers.
-- **Weekly report range:** the low tiers need more variety, because most weeks
-  land under $100, and weeks under $4 or overspent need their own ticket.
 
 Record an agreed direction in DECISIONS.md before treating any of these as a
 standing product rule. Release verification belongs in APP_STORE_CHECKLIST.md.

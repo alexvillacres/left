@@ -30,19 +30,7 @@ PRODUCT.md lists correction safety as undecided.
 which suits the app's forgiving tone and keeps deletion fast. Decide separately
 whether closing a catch-up should differ from acknowledging no spending.
 
-## 3. Overspent and near-zero states
-
-**Problem.** The app celebrates good days and weeks and says little about bad
-ones. Going negative today has no dedicated moment, and the weekly report has no
-ticket for weeks under $4 or overspent weeks. Most weeks also land under $100,
-so the low tiers need more variety.
-
-**Solution.** Add a calm, non-judgmental treatment for going negative, using the
-warning/negative colors only to signal state (DECISIONS 027, 029, 030). Add
-weekly report tickets for under-$4 and overspent weeks, and more variety across
-the low tiers.
-
-## 4. Moving surplus to savings
+## 3. Moving surplus to savings
 
 **Problem.** Carry and allocation fields exist in the model, but there is no
 user-facing way to move accumulated spending money out of availability. Surplus
@@ -53,7 +41,7 @@ a separate purchase fund, or something else. This overlaps with the "large
 purchases" open question. Preserve existing `carriedGross` and allocation state,
 and do not describe it as shipped until a flow exists.
 
-## 5. Activity as feedback, not just a ledger
+## 4. Activity as feedback, not just a ledger
 
 **Problem.** Activity is a month total plus a list. There is nothing that helps
 someone notice a pattern, and no search or filter.
@@ -63,7 +51,7 @@ average per day against the daily rate, computed from the model rather than a
 parallel formula in the view. Search and filter can come later if the list grows
 unwieldy.
 
-## 6. First day after onboarding
+## 5. First day after onboarding
 
 **Problem.** Onboarding explains the promise, then setup, and the first Today
 screen has to teach that the balance is based on the plan and logged spending,
@@ -75,7 +63,7 @@ as opportunities.
 balance and the + button. Optionally let people look around before finishing
 setup.
 
-## 7. Settings
+## 6. Settings
 
 **Problem.** Settings is two links, a data note, and a version number. That is
 intentional, but it feels sparse.

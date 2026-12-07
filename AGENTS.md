@@ -64,7 +64,6 @@ SwiftUI points; reserve `1 / displayScale` for deliberate physical-pixel hairlin
 | `Left/Screens/Plan/PlanSummaryRow.swift` | Income, recurring-expense, and savings summary rows |
 | `Left/Screens/IncomeSheet.swift` | Monthly source amount and whether it repeats |
 | `Left/Screens/AddSpendingView.swift` | Full-screen cents-first spending entry |
-| `Left/Screens/WeeklyReportView.swift` | Weekly report ticket, tiers, and tear-off dismissal |
 | `Left/Screens/OnboardingView.swift` | Introduction leading into monthly setup |
 | `Left/Screens/SettingsView.swift` | Privacy/support links and debug-only backup access |
 | `Left/DataTransfer.swift` | Debug-only JSON export/import and validation |
@@ -113,8 +112,8 @@ carriedIn        = carriedGross − carriedAllocated
   recurring expenses, periwinkle means savings, and sage means spendable; use
   them only for those parts of the plan, mainly as fills and marks. Income is
   the neutral whole they divide. Other brand hues are expressive only.
-  Celebration surfaces that do not explain the plan, such as the weekly
-  report, may use any brand hue expressively; keep them restrained. Warning
+  Celebration surfaces that do not explain the plan may use any brand hue
+  expressively; keep them restrained. Warning
   and negative alone signal state. Screens use a neutral grey ground, never a
   tinted one; see DECISIONS 027, 029, and 036.
 - Use shared currency helpers and Foundation USD currency formatting. Never

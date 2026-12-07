@@ -712,7 +712,7 @@ stops writing them. Recurring expenses keep their cadence and their start and
 end months. An explicitly entered zero is still a valid amount.
 
 ### 035. The weekly report is held out of the first release
-**Date:** 2026-10-23 · **Status:** Deferred
+**Date:** 2026-10-23 · **Status:** Superseded by 040
 **Where:** `Left/Screens/WeeklyReportView.swift`, `Left/Screens/Today/TodayView.swift`
 
 The weekly report ticket will not ship in the first App Store release.
@@ -825,3 +825,17 @@ scales with Dynamic Type. Content that needs more room, such as a caption
 wrapping at accessibility sizes, may grow the header; do not clip it.
 Expanding the balance breakdown still moves the list, because the user asked
 for it. Paper design: "Today header · v2 reserved slot".
+
+### 040. The weekly report is removed
+**Date:** 2026-12-07 · **Status:** Active · **Supersedes:** 035
+**Where:** `Left/LeftApp.swift`, `Left/BudgetModel.swift`
+
+The weekly report ticket, its calculation, and its artwork are deleted rather
+than hidden.
+
+**Why:** 035 held it out of the first release, but it was still shown at launch.
+It stored nothing in SwiftData or JSON backups, so removing it needs no
+migration, and Git history keeps the code.
+
+**Constrains:** Leave the unused `weeklyReportWeekStart` UserDefaults value
+alone. Treat any future weekly report as a new design decision.

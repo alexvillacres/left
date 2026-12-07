@@ -111,10 +111,7 @@ struct AppRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \MonthPlan.monthStart) private var allPlans: [MonthPlan]
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
-    // Start of the most recent week whose report was shown or skipped.
-    @AppStorage("weeklyReportWeekStart") private var reportedWeekStart: Double = 0
     @State private var onboardingPlan: MonthPlan?
-    @State private var weeklyReport: WeeklyReport?
     @State private var selectedTab: AppTab = .today
     @State private var animateTodayAddButtonOnEntry = false
     @State private var coversZoomCorners = false
@@ -157,13 +154,6 @@ struct AppRoot: View {
                 .opacity(coversZoomCorners ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .overlay {
-            if let weeklyReport {
-                WeeklyReportView(report: weeklyReport) {
-                    self.weeklyReport = nil
-                }
-            }
-        }
         .environment(\.font, .dmSans(.body))
         .tracking(BudgetTypography.appTracking)
         .tint(.leftAccent)
@@ -180,12 +170,10 @@ struct AppRoot: View {
         .task {
             HapticFeedback.prepareLight()
             ensurePlan()
-            presentWeeklyReportIfDue()
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             ensurePlan()
-            presentWeeklyReportIfDue()
         }
         .onChange(of: selectedTab) {
             if selectedTab != .plan { opensPlanIncome = false }
@@ -353,30 +341,6 @@ struct AppRoot: View {
         }
     }
 #endif
-
-    // The first open of a new week shows last week's report once, whichever
-    // day that is. Skipped weeks don't pile up: only the latest one counts.
-    private func presentWeeklyReportIfDue(now: Date = .now) {
-        guard hasCompletedOnboarding, onboardingPlan == nil, weeklyReport == nil else { return }
-        let thisWeek = WeeklyReport.weekStart(containing: now)
-        let lastWeek = WeeklyReport.calendar.date(byAdding: .day, value: -7, to: thisWeek)!
-
-#if DEBUG
-        // Launch with `-WeeklyReportPreview 58` to see any ticket on demand.
-        if let preview = UserDefaults.standard.string(forKey: "WeeklyReportPreview"),
-           let left = Decimal(string: preview) {
-            weeklyReport = WeeklyReport(weekStart: lastWeek, allowance: left, spent: 0)
-            return
-        }
-#endif
-
-        guard lastWeek.timeIntervalSinceReferenceDate > reportedWeekStart else { return }
-
-        reportedWeekStart = lastWeek.timeIntervalSinceReferenceDate
-        guard let report = WeeklyReport.make(weekStart: lastWeek, plans: allPlans),
-              WeeklyReportView.hasTicket(for: report) else { return }
-        weeklyReport = report
-    }
 
     private func ensurePlan() {
         let start = currentMonthStart
