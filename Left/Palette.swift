@@ -48,11 +48,6 @@ extension Color {
     // Spending entry is always presented dark, in both appearances.
     static let leftEntryBackground = Color.dynamic(light: Ramp.neutral900, dark: Ramp.neutral900)
 
-    // Full-screen teaching grounds from the onboarding artwork.
-    static let leftOnboardingPromise = Color.dynamic(light: Ramp.periwinkle500, dark: 0x343D60)
-    static let leftOnboardingProtection = Color.dynamic(light: Ramp.orange500, dark: 0x71311C)
-    static let leftOnboardingRollover = Color.dynamic(light: Ramp.butter100, dark: 0x454326)
-
     // MARK: - Ink (actions)
 
     // Buttons, links, toggles, and selection. Never a brand hue. The

@@ -40,14 +40,9 @@ struct OnboardingView: View {
     private var isTeaching: Bool { step < 3 }
     private var isApplying: Bool { (3...5).contains(step) }
     private var showsFloatingKeypad: Bool { isApplying && isEditing && !dynamicTypeSize.isAccessibilitySize }
-    private var background: Color {
-        switch step {
-        case 0: .leftOnboardingPromise
-        case 1: .leftOnboardingProtection
-        case 2: .leftOnboardingRollover
-        default: .leftSurface
-        }
-    }
+    // The introduction sits on the neutral screen ground; its illustrations
+    // carry the color.
+    private var background: Color { isTeaching ? .leftBackground : .leftSurface }
 
     var body: some View {
         Group {
@@ -79,7 +74,7 @@ struct OnboardingView: View {
                 ScrollView {
                     Group {
                         if isTeaching {
-                            teaching(minHeight: max(0, geometry.size.height - 84))
+                            teaching(minHeight: max(0, geometry.size.height - 84), width: geometry.size.width)
                         } else if isApplying {
                             application(topSpace: max(24, geometry.size.height * 0.14 - (step == 5 ? 68 : 0)))
                         } else {
@@ -122,32 +117,44 @@ struct OnboardingView: View {
         }
     }
 
-    private func teaching(minHeight: CGFloat) -> some View {
-        VStack(spacing: 24) {
-            Spacer(minLength: 24)
-            Image(onboardingArtwork)
-                .resizable()
-                .scaledToFit()
-                .modifier(OnboardingArtworkContrast(isDark: colorScheme == .dark))
-                .frame(maxWidth: 324)
-                .aspectRatio(1, contentMode: .fit)
+    // Each illustration is drawn on a 390 × 480 frame directly under the status
+    // bar, with the copy right below it. Smaller screens and larger text scale
+    // the frame down so the copy stays above the buttons.
+    private func teaching(minHeight: CGFloat, width: CGFloat) -> some View {
+        let share: CGFloat = dynamicTypeSize.isAccessibilitySize ? 0.4 : 0.72
+        let artHeight = min(480, width * 480 / 390, minHeight * share)
+        return VStack(spacing: 0) {
+            ZStack {
+                Image(onboardingArtwork + "Color")
+                    .resizable()
+                    .scaledToFit()
+                Image(onboardingArtwork)
+                    .resizable()
+                    .scaledToFit()
+                    .modifier(OnboardingArtworkContrast(isDark: colorScheme == .dark))
+            }
+                .frame(height: artHeight)
+                .padding(.horizontal, -24)
                 .accessibilityHidden(true)
-            Spacer(minLength: 24)
             VStack(spacing: step == 2 ? 4 : 8) {
                 Text(title)
-                    .font(.dmSans(size: 28, weight: .semibold, relativeTo: .title))
+                    .font(.dmSans(size: 28, weight: .medium, relativeTo: .title))
                     .tracking(-0.84)
-                    .frame(maxWidth: step == 0 ? 270 : step == 2 ? 320 : 300)
+                    .foregroundStyle(Color.leftTextPrimary)
+                    .frame(maxWidth: step == 0 ? 220 : step == 2 ? 320 : 270)
                     .accessibilityAddTraits(.isHeader)
                 Text(detail)
-                    .font(.dmSansSupporting())
-                    .lineSpacing(3)
+                    .font(.dmSans(size: 16, relativeTo: .callout))
+                    .foregroundStyle(Color.leftTextSecondary)
+                    .lineSpacing(2)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, step == 2 ? 8 : 0)
             .padding(.bottom, 24)
+            Spacer(minLength: 0)
         }
-        .frame(minHeight: minHeight)
+        .frame(minHeight: minHeight, alignment: .top)
     }
 
     private var onboardingArtwork: String {
@@ -414,7 +421,7 @@ struct OnboardingView: View {
                 .font(.dmSans(size: 16, weight: primary ? .semibold : .medium))
                 .foregroundStyle(primary && !canContinue ? Color.leftDisabledForeground : primary ? Color.leftTextOnAccent : Color.leftAccent)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(primary && !canContinue ? Color.leftDisabledFill : primary ? Color.leftAccent : isTeaching ? Color.leftBackground : Color.leftNeutralFill,
+                .background(primary && !canContinue ? Color.leftDisabledFill : primary ? Color.leftAccent : Color.leftNeutralFill,
                             in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(OpaqueButtonStyle())
@@ -531,7 +538,7 @@ struct OnboardingView: View {
     private var detail: String {
         switch step {
         case 0: "Left turns your monthly plan into one clear number for everyday spending."
-        case 1: "Recurring expenses in your plan are already covered. You only log everyday purchases."
+        case 1: "Bills in your plan are already covered. You only log everyday purchases."
         case 2: "Whatever you don’t spend carries forward. Larger days use what you’ve built up, and Left adjusts automatically."
         case 3: "Add the income you expect this month.\nYou can update it later if things change."
         case 4: "Add rent, utilities, and other recurring costs. Left will account for them automatically."
@@ -540,6 +547,9 @@ struct OnboardingView: View {
     }
 }
 
+// Each illustration is a flat color shape under a pencil layer drawn for a
+// light ground. In dark mode only the pencil layer is inverted, so its lines
+// read on the dark ground and the color shape stays as drawn.
 private struct OnboardingArtworkContrast: ViewModifier {
     let isDark: Bool
 
