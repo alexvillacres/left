@@ -5,8 +5,6 @@ struct ActivityHeader: View {
     let plan: MonthPlan?
     let plans: [MonthPlan]
     let total: Decimal
-    /// Set aside this month; shown apart from spending, never added to it.
-    var setAsideTotal: Decimal = 0
     let canGoPrevious: Bool
     let canGoNext: Bool
     let onSelect: (MonthPlan) -> Void
@@ -22,15 +20,6 @@ struct ActivityHeader: View {
             if plan != nil {
                 ScreenHeadlineSlot {
                     monthTotal(total: total)
-                    if setAsideTotal > 0 {
-                        Text("\(setAsideTotal.formatted(.currency(code: "USD"))) set aside")
-                            .font(.dmSansSupporting(weight: .medium))
-                            .foregroundStyle(Color.leftTextSecondary)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(reduceMotion ? nil : .spring(duration: 0.4), value: setAsideTotal)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             }
         }

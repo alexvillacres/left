@@ -21,9 +21,6 @@ struct ListRow<Leading: View, Trailing: View>: View {
     var titleDetail: String?
     var subtitle: String?
     var accessory: ListRowAccessory
-    // Quiets the title for rows that are not the list's main kind of entry,
-    // such as a set-aside among spending.
-    private var isMuted = false
     let leading: Leading
     let trailing: Trailing
 
@@ -93,14 +90,8 @@ struct ListRow<Leading: View, Trailing: View>: View {
     private var titleText: some View {
         Text(title)
             .font(.dmSansRowTitle())
-            .foregroundStyle(isMuted ? Color.leftTextSecondary : Color.primary)
+            .foregroundStyle(.primary)
             .lineLimit(2)
-    }
-
-    func muted(_ muted: Bool = true) -> Self {
-        var row = self
-        row.isMuted = muted
-        return row
     }
 
     private func detailText(_ detail: String) -> some View {

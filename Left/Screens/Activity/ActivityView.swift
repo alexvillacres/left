@@ -34,9 +34,6 @@ struct ActivityView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ActivityHeader(plan: plan, plans: plans,
                                total: days.reduce(0) { $0 + $1.total },
-                               setAsideTotal: days.reduce(0) { total, day in
-                                   day.setAsides.reduce(total) { $0 + $1.amount }
-                               },
                                canGoPrevious: month(atOffset: -1) != nil,
                                canGoNext: month(atOffset: 1) != nil,
                                onSelect: select,

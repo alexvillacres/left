@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// A set-aside in a spending list. It shares the row layout with spending,
-/// but reads as money moved rather than money spent: an outlined mark
-/// instead of a filled well, and a secondary-gray name and amount.
+/// A set-aside in a spending list. It shares the row layout with spending
+/// but names itself, since it lowers the balance without being spending.
 struct SetAsideRow: View {
     let setAside: SavingsAllocation
     @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 36
@@ -13,18 +12,14 @@ struct SetAsideRow: View {
             AppIcon(asset: "IconSavings", size: 20)
                 .foregroundStyle(Color.leftIconSecondary)
                 .frame(width: diameter, height: diameter)
+                .background(Color.leftIconWell, in: Circle())
                 .overlay {
                     Circle().strokeBorder(Color.leftBorder, lineWidth: 1)
                 }
                 .accessibilityHidden(true)
         } trailing: {
-            Text(setAside.amount.formatted(.currency(code: "USD")))
-                .font(.dmSans(.body, weight: .medium))
-                .foregroundStyle(Color.leftTextSecondary)
-                .monospacedDigit()
-                .contentTransition(.numericText())
+            RowAmount(spending: setAside.amount)
         }
-        .muted()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
     }
