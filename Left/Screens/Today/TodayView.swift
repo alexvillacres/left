@@ -5,6 +5,7 @@ import UIKit
 struct TodayView: View {
     @Query(sort: \MonthPlan.monthStart, order: .reverse) private var plans: [MonthPlan]
     @State private var activeSpendingSheet: ActiveSpendingSheet?
+    @State private var isSettingAside = false
     @State private var isShowingBalance = false
     @State private var balanceBreakdownHeight: CGFloat = 0
     @State private var pastDate: Date? = nil
@@ -95,6 +96,11 @@ struct TodayView: View {
                 .morphDestination(id: Self.addSpendingMorphID,
                                   in: addSpendingMorph,
                                   active: sheet.transaction == nil && !reduceMotion)
+            }
+        }
+        .fullScreenCover(isPresented: $isSettingAside) {
+            if let plan {
+                SetAsideView(plan: plan)
             }
         }
     }
@@ -301,7 +307,14 @@ struct TodayView: View {
     }
 
     private func balanceBreakdown(_ snapshot: DaySnapshot) -> some View {
-        TodayBalanceBreakdown(day: snapshot)
+        TodayBalanceBreakdown(day: snapshot, onSetAside: canSetAside ? { isSettingAside = true } : nil)
+    }
+
+    // Setting aside happens now, so it is offered only on today and only
+    // when there is at least a cent left to move.
+    private var canSetAside: Bool {
+        guard isToday, let plan, !plan.needsIncomeSetup else { return false }
+        return plan.setAsideLimit(on: .now) > 0
     }
 
     @ViewBuilder
@@ -333,7 +346,7 @@ struct TodayView: View {
             .accessibilityValue(isShowingBalance ? "Expanded" : "Collapsed")
             .accessibilityHint(isShowingBalance
                                ? "Hides the balance breakdown"
-                               : "Shows the allowance, carried-forward balance, and logged spending based on your plan")
+                               : "Shows the allowance, carried-forward balance, and logged spending based on your plan, and lets you set money aside")
         } else {
             Text("$–")
                 .font(.dmSans(size: heroSize, weight: .medium, relativeTo: .largeTitle))

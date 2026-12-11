@@ -839,3 +839,34 @@ migration, and Git history keeps the code.
 
 **Constrains:** Leave the unused `weeklyReportWeekStart` UserDefaults value
 alone. Treat any future weekly report as a new design decision.
+
+### 041. Set aside moves money out of what's left without spending it
+**Date:** 2026-12-11 · **Status:** Active · **Amends:** 025
+**Where:** `Left/BudgetModel.swift` — `setAside(asOf:)`, `setAsideLimit`,
+`remainingToday`, `endingSurplus`; `Left/Screens/SetAsideView.swift`;
+`Left/Components/Spending/SetAsideRow.swift`
+
+A set-aside takes part or all of what's left out of the balance, for savings or
+a larger purchase. Each one is stored as the existing `SavingsAllocation`, dated
+when it was made. `remainingToday` and `endingSurplus` subtract set-asides
+dated on or before the moment they measure, so the balance drops from that
+moment and next month's carry starts from what was actually left. Set-asides
+never enter `spent(...)`, the day's logged total, or Activity's monthly spent
+total. The amount is capped at what's left, rounded to the cent the balance
+displays, so "Set aside all" leaves exactly $0.00 and cannot cause an "over"
+state. The action lives in Today's balance explanation and is offered only on
+today. Activity lists set-asides as their own rows, editable and deletable with
+the same Undo as spending.
+
+**Why:** Logging the money as spending would have inflated spending totals and
+mixed saving with spending. An "Aside" spending category was the alternative and
+may still be chosen; it would need no math change but would count as spending.
+Reusing `SavingsAllocation` needed no new model or migration, and JSON backup
+already carries it. No shipped flow ever created allocations, so existing stores
+are unaffected. `carriedAllocated`, the boundary decision from 002, is unchanged
+and separate.
+
+**Constrains:** Read set-asides through the model, not parallel formulas in
+views. Keep them out of spending totals. A set-aside is a record of the user's
+intent, not proof of a bank transfer; `confirmedAt` stays unused. A backup
+that already holds allocations now lowers that month's balance on import.

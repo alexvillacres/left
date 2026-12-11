@@ -305,8 +305,10 @@ final class SavingsGoal {
     }
 }
 
-// Allocations are history, not budget inputs. Confirmation stays separate
-// because Left can suggest a transfer but cannot make one for the user.
+// A set-aside: money the user took out of what's left on `date`, for savings
+// or a larger purchase. It lowers the balance from that moment on but is not
+// spending, so it never enters `spent(...)` or spending totals. Confirmation
+// stays separate because Left cannot make or verify a transfer.
 @Model
 final class SavingsAllocation {
     var stableID: UUID?
@@ -633,8 +635,10 @@ extension MonthPlan {
     // still gets the chance to contribute, including one late on the final day.
     func endingSurplus(calendar: Calendar = .current) -> Decimal {
         let nextMonth = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let monthEnd = nextMonth.addingTimeInterval(-1)
         return plannedSpend
-            - spent(asOf: nextMonth.addingTimeInterval(-1))
+            - spent(asOf: monthEnd)
+            - setAside(asOf: monthEnd)
             + carriedIn
     }
 
@@ -671,6 +675,25 @@ extension MonthPlan {
             .reduce(0) { $0 + $1.amount }
     }
 
+    // Set-asides are kept apart from spending: they lower the balance but
+    // never count toward what was spent.
+    func setAside(asOf date: Date = .now) -> Decimal {
+        savingsAllocations
+            .filter { $0.date <= date }
+            .reduce(0) { $0 + $1.amount }
+    }
+
+    // The most that can be set aside on `date`: what's left then, at the
+    // same cent precision the balance is displayed with, so "Set aside all"
+    // shows exactly $0.00 left and never an "over" state. Editing an existing
+    // set-aside adds its own amount back first.
+    func setAsideLimit(on date: Date = .now,
+                       editing existing: SavingsAllocation? = nil,
+                       calendar: Calendar = .current) -> Decimal {
+        let remaining = remainingToday(on: date, calendar: calendar) + (existing?.amount ?? 0)
+        return max(0, remaining.rounded(scale: 2, mode: .bankers))
+    }
+
     // Carry raises the hero without changing the plan-supported rate. Allocating
     // a dollar therefore removes exactly a dollar here, with no retroactive rate
     // or calendar-tint changes.
@@ -682,7 +705,7 @@ extension MonthPlan {
                         spentAsOf: Decimal,
                         calendar: Calendar = .current) -> Decimal {
         let earned = dailyRate * Decimal(earnedDays(through: date, calendar: calendar))
-        return earned - spentAsOf + carriedIn
+        return earned - spentAsOf - setAside(asOf: date) + carriedIn
     }
 
     /// Resolve the displayed day once, including its explanation and list order.
@@ -695,6 +718,9 @@ extension MonthPlan {
             return $0.id.uuidString < $1.id.uuidString
         }
         let spent = entries.reduce(Decimal.zero) { $0 + $1.amount }
+        let setAsideThatDay = savingsAllocations
+            .filter { $0.date >= start && $0.date <= date }
+            .reduce(Decimal.zero) { $0 + $1.amount }
         let remaining = remainingToday(on: date, calendar: calendar)
         let allowance = earnedDays(through: date, calendar: calendar) > 0 ? dailyRate : 0
         let opening = remaining + spent
@@ -713,7 +739,7 @@ extension MonthPlan {
             }
         }
         return BalanceDay(date: date, allowance: allowance, spent: spent,
-                          remaining: remaining, transactions: entries,
+                          setAside: setAsideThatDay, remaining: remaining, transactions: entries,
                           crossingEntry: crossing, beforeCrossing: beforeCrossing)
     }
 
@@ -796,6 +822,8 @@ struct BalanceDay {
     let date: Date
     let allowance: Decimal
     let spent: Decimal
+    // Set aside on this day; shown in the explanation, never as spending.
+    var setAside: Decimal = 0
     let remaining: Decimal
     let transactions: [Transaction]
     let crossingEntry: Transaction?
@@ -803,11 +831,12 @@ struct BalanceDay {
 
     var displayedAllowance: Decimal { allowance.rounded(scale: 2, mode: .bankers) }
     var displayedSpent: Decimal { spent.rounded(scale: 2, mode: .bankers) }
+    var displayedSetAside: Decimal { setAside.rounded(scale: 2, mode: .bankers) }
     var displayedRemaining: Decimal { remaining.rounded(scale: 2, mode: .bankers) }
     var isOver: Bool { displayedRemaining < 0 }
     var headlineAmount: Decimal { abs(displayedRemaining) }
     var carriedForward: Decimal {
-        displayedRemaining - displayedAllowance + displayedSpent
+        displayedRemaining - displayedAllowance + displayedSpent + displayedSetAside
     }
     var explanation: String {
         guard isOver else { return "From your plan and what you’ve logged." }

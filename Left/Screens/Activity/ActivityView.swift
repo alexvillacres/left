@@ -6,12 +6,19 @@ struct ActivityView: View {
     // Owned by AppRoot so Plan stays on the same month. nil is the current month.
     @Binding var browsedMonth: Date?
     @State private var activeSpendingSheet: ActiveSpendingSheet?
+    @State private var editingSetAside: EditingSetAside?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct ActiveSpendingSheet: Identifiable {
         let id = UUID()
         let plan: MonthPlan
         var transaction: Transaction?
+    }
+
+    private struct EditingSetAside: Identifiable {
+        let id = UUID()
+        let plan: MonthPlan
+        let setAside: SavingsAllocation
     }
 
     private var plan: MonthPlan? {
@@ -43,6 +50,8 @@ struct ActivityView: View {
                         } else {
                             ActivityHistoryList(days: days) { transaction in
                                 edit(transaction, in: plan)
+                            } onEditSetAside: { setAside in
+                                editingSetAside = EditingSetAside(plan: plan, setAside: setAside)
                             }
                         }
                     } else {
@@ -64,6 +73,9 @@ struct ActivityView: View {
                             transaction: sheet.transaction,
                             dateRange: dates)
         }
+        .fullScreenCover(item: $editingSetAside) { editing in
+            SetAsideView(plan: editing.plan, setAside: editing.setAside)
+        }
     }
 
     private func edit(_ transaction: Transaction, in plan: MonthPlan) {
@@ -72,11 +84,21 @@ struct ActivityView: View {
 
     private func spendingDays(in plan: MonthPlan) -> [ActivitySpendingDay] {
         let calendar = Calendar.current
-        let transactions = plan.transactions
-            .filter { calendar.isDate($0.date, equalTo: plan.monthStart, toGranularity: .month) }
-            .sorted { $0.date > $1.date }
-        return Dictionary(grouping: transactions) { calendar.startOfDay(for: $0.date) }
-            .map { ActivitySpendingDay(date: $0.key, transactions: $0.value) }
+        let inMonth: (Date) -> Bool = {
+            calendar.isDate($0, equalTo: plan.monthStart, toGranularity: .month)
+        }
+        let transactions = Dictionary(grouping: plan.transactions.filter { inMonth($0.date) }) {
+            calendar.startOfDay(for: $0.date)
+        }
+        let setAsides = Dictionary(grouping: plan.savingsAllocations.filter { inMonth($0.date) }) {
+            calendar.startOfDay(for: $0.date)
+        }
+        return Set(transactions.keys).union(setAsides.keys)
+            .map { day in
+                ActivitySpendingDay(date: day,
+                                    transactions: (transactions[day] ?? []).sorted { $0.date > $1.date },
+                                    setAsides: (setAsides[day] ?? []).sorted { $0.date > $1.date })
+            }
             .sorted { $0.date > $1.date }
     }
 

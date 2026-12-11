@@ -32,9 +32,20 @@ created mid-month accrues only from its first active day. Existing cross-month
 carry is included in the balance.
 
 Tapping the amount explains the day's allowance, carried-forward money, logged
-spending, and remaining balance. Plan bills and savings are already deducted:
+spending, anything set aside, and remaining balance. Plan bills and savings are already deducted:
 logging them again as daily spending would count them twice. The calendar and
 spending meter have been removed.
+
+### Setting money aside
+
+On today, the balance explanation offers Set aside. It takes part or all of
+what's left out of the balance, for savings or a larger purchase, with the same
+cents-first keypad as spending, an optional name, and a Set aside all shortcut.
+The amount cannot exceed what's left. A set-aside lowers the balance from the
+moment it is made and next month's carry, but it is not spending: it is left
+out of logged and monthly spending totals. Activity lists set-asides as their
+own rows, where they can be edited or deleted with Undo. Left records the
+decision; it does not move or confirm money at a bank.
 
 ### Recording spending
 
@@ -80,6 +91,7 @@ savings may be zero. There is currently no skip-setup or demo mode.
 | Income source | A named amount used to budget for this month, not a receipt ledger |
 | Amount repeats / new amount each month | Whether a source's amount is copied into the next plan |
 | Savings goal | A planned amount or share of income reserved from daily spending |
+| Set-aside | Money taken out of what's left on a day, for savings or a purchase; stored as `SavingsAllocation`, not spending |
 | Carried forward | Earlier available money or a deficit included in today's balance |
 
 Use “entry” when a singular noun is needed for spending; never “a spending.”
@@ -96,10 +108,13 @@ These questions still need product decisions:
 
 - **Large purchases:** should a dresser use accumulated spending money, a
   separate purchase fund, or another treatment? There is no separate splurge
-  transaction type today; a large purchase affects the normal balance.
-- **Moving money to savings:** how should users move accumulated spending money
-  out of availability? Carry/allocation model fields exist, but a current
-  user-facing transfer flow is not established. Do not describe this as shipped.
+  transaction type today; a large purchase affects the normal balance. Set
+  aside (below) can hold money for one ahead of time.
+- **Moving money to savings:** answered by Set aside (DECISIONS 041): users
+  take money out of what's left without logging it as spending. Still open:
+  whether an "Aside" spending category should replace it, whether set-asides
+  should name a savings goal, and whether to ask the user to confirm the bank
+  transfer.
 - **Deeper variable-income support:** monthly amounts are supported; payment
   timing, expected versus received money, and income receipt history are not.
 - **Import:** natural-language entry, pasted LLM output, and bank CSV import are

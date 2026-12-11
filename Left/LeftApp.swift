@@ -141,7 +141,8 @@ struct AppRoot: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay(alignment: .bottom) { undoBar }
-            .environment(\.deleteSpending, DeleteSpendingAction(perform: deleteSpending))
+            .environment(\.deleteSpending, DeleteSpendingAction(perform: deleteSpending,
+                                                                performSetAside: deleteSetAside))
 
             AppTabBar(selection: Binding(
                 get: { selectedTab },
@@ -216,6 +217,18 @@ struct AppRoot: View {
     private func deleteSpending(_ transaction: Transaction) {
         let deleted = DeletedSpending(transaction)
         modelContext.delete(transaction)
+        HapticFeedback.lightImpact()
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) {
+            deletedSpending = deleted
+        }
+        AccessibilityNotification.Announcement(
+            "Deleted \(deleted.title), \(deleted.amount.formatted(.currency(code: "USD"))). Undo available."
+        ).post()
+    }
+
+    private func deleteSetAside(_ setAside: SavingsAllocation) {
+        let deleted = DeletedSpending(setAside)
+        modelContext.delete(setAside)
         HapticFeedback.lightImpact()
         withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) {
             deletedSpending = deleted

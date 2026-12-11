@@ -3,6 +3,8 @@ import SwiftUI
 struct ActivitySpendingDay: Identifiable {
     let date: Date
     let transactions: [Transaction]
+    // Shown beside spending but never part of the day's spending total.
+    var setAsides: [SavingsAllocation] = []
     var id: Date { date }
     var total: Decimal { transactions.reduce(0) { $0 + $1.amount } }
 }
@@ -11,6 +13,7 @@ struct ActivitySpendingDay: Identifiable {
 struct ActivityHistoryList: View {
     let days: [ActivitySpendingDay]
     let onEdit: (Transaction) -> Void
+    var onEditSetAside: (SavingsAllocation) -> Void = { _ in }
     @Environment(\.deleteSpending) private var deleteSpending
 
     var body: some View {
@@ -52,7 +55,28 @@ struct ActivityHistoryList: View {
                     // Keep rows separate for swipe actions. Only the final row
                     // supplies the day group's bottom padding; row height and
                     // internal spacing belong to TransactionRow / ListRow.
-                    .padding(.bottom, transaction.id == day.transactions.last?.id ? AppSpacing.md : 0)
+                    .padding(.bottom, day.setAsides.isEmpty && transaction.id == day.transactions.last?.id
+                             ? AppSpacing.md : 0)
+                    .historyListRow()
+                }
+
+                ForEach(day.setAsides) { setAside in
+                    Button {
+                        onEditSetAside(setAside)
+                    } label: {
+                        SetAsideRow(setAside: setAside)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Edit set-aside")
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            deleteSpending(setAside)
+                        } label: {
+                            Label("Delete", image: "IconTrash")
+                        }
+                        .tint(Color.leftDestructiveFill)
+                    }
+                    .padding(.bottom, setAside.id == day.setAsides.last?.id ? AppSpacing.md : 0)
                     .historyListRow()
                 }
             }
