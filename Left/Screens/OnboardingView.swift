@@ -536,7 +536,7 @@ struct OnboardingView: View {
         case 2: "Use it today,\nor keep it for later."
         case 3: "What's coming in?"
         case 4: "What's recurring every month?"
-        default: "What are you setting aside?"
+        default: "What are you saving?"
         }
     }
     private var detail: String {
