@@ -257,6 +257,9 @@ struct AddSpendingView: View {
                 .font(.dmSans(.subheadline, weight: .medium))
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
+                // A plain button only hit-tests its drawn glyphs; the whole
+                // row must respond, or taps beside the word do nothing.
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.leftFeedbackNegative)
