@@ -58,6 +58,7 @@ struct SettingsView: View {
                                 .font(.dmSans(.body, weight: .medium))
                                 .foregroundStyle(Color.leftFeedbackNegative)
                                 .frame(maxWidth: .infinity, minHeight: 52)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }

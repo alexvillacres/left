@@ -100,6 +100,7 @@ struct RecurringExpenseSheet: View {
                                     .font(.dmSans(.subheadline))
                                     .foregroundStyle(Color.leftTextSecondary)
                                     .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                         }
                         .fixedSize(horizontal: false, vertical: true)
@@ -200,6 +201,9 @@ struct RecurringExpenseSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background(draftCadence == cadence ? Color.leftSurface : .clear,
                                     in: RoundedRectangle(cornerRadius: 8))
+                        // The unselected segment has a clear fill, which a
+                        // plain button does not hit-test.
+                        .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(draftCadence == cadence ? .isSelected : [])
             }
