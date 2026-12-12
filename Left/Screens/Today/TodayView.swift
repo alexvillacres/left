@@ -26,9 +26,14 @@ struct TodayView: View {
     static let addButtonSize: CGFloat = 56
     // HeroMoneyText's font already scales with Dynamic Type.
     private let heroSize: CGFloat = 44
-    // Paper "Normal · reserved slot": the chevron's center sits half the
-    // "left" size above the baseline, i.e. centered on the word.
-    @ScaledMetric(relativeTo: .largeTitle) private var heroChevronLift: CGFloat = 44 * 2 / 3 / 2
+    // Chevron after "left", proportioned from Paper "Normal · reserved slot"
+    // and scaled from the "left" size (heroSize × 2/3) with Dynamic Type:
+    // glyph 0.44× as wide as that size, ink 0.72× after the word, centered
+    // 0.34× above the baseline (the middle of the "l", not the baseline).
+    // IconChevronDown's glyph fills 56% of its frame, which sets the frame.
+    @ScaledMetric(relativeTo: .largeTitle) private var heroChevronSize: CGFloat = 44 * 2 / 3 * 0.79
+    @ScaledMetric(relativeTo: .largeTitle) private var heroChevronGap: CGFloat = 44 * 2 / 3 * 0.55
+    @ScaledMetric(relativeTo: .largeTitle) private var heroChevronLift: CGFloat = 44 * 2 / 3 * 0.34
 
     private struct ActiveSpendingSheet: Identifiable {
         let id = UUID()
@@ -362,10 +367,10 @@ struct TodayView: View {
 
                     // The day arrows' chevron turned down, lighter than
                     // "left", with a clear gap: says the number opens.
-                    AppIcon(asset: "IconChevronDown", size: ScreenHeaderMetrics.iconSize)
+                    AppIcon(asset: "IconChevronDown", size: heroChevronSize)
                         .foregroundStyle(Color.leftIconMuted)
                         .rotationEffect(.degrees(isShowingBalance ? 180 : 0))
-                        .padding(.leading, 14 - AppSpacing.xxs)
+                        .padding(.leading, heroChevronGap - AppSpacing.xxs)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroChevronLift }
                         .accessibilityHidden(true)
                 }
