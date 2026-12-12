@@ -121,10 +121,10 @@ carriedIn        = carriedGross − carriedAllocated
   manually assemble currency strings.
 - Spending uses cents-first `NumpadView`. Plan
   amounts are whole-dollar and use the system decimal keyboard through
-  `MoneyField` on a short sheet. This covers every Plan editor and the onboarding
-  setup steps. Onboarding and the recurring-expense sheet still use `NumpadView`
-  until they are migrated. Never make a plan amount cents-first; see DECISIONS
-  014 and 033.
+  `MoneyField` on a short sheet. This covers every Plan editor. The recurring-
+  expense sheet still uses `NumpadView` until it is migrated. Onboarding setup
+  deliberately uses `NumpadView` in whole dollars, with no decimal key. Never
+  make a plan amount cents-first; see DECISIONS 014 and 033.
 - Preserve numeric transitions and light save haptics; honor Reduce Motion.
 - Support light/dark appearance, Dynamic Type, VoiceOver, and 44-point touch
   targets. New sheets own an opaque background using existing sheet chrome.

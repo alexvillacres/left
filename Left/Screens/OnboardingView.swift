@@ -9,9 +9,9 @@ struct OnboardingView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var caretHeight: CGFloat = 50
     @State private var step = 0
-    @State private var isEditing = false
-    @State private var replacesAmount = true
+    @State private var amountText = ""
     @State private var saveError: String?
     @State private var usesPercent = false
     @State private var flatSavings: Decimal = 0
@@ -39,10 +39,9 @@ struct OnboardingView: View {
 
     private var isTeaching: Bool { step < 3 }
     private var isApplying: Bool { (3...5).contains(step) }
-    private var showsFloatingKeypad: Bool { isApplying && isEditing && !dynamicTypeSize.isAccessibilitySize }
-    // The introduction sits on the neutral screen ground; its illustrations
-    // carry the color.
-    private var background: Color { isTeaching ? .leftBackground : .leftSurface }
+    // The introduction and setup sit on the neutral screen ground; the
+    // illustrations and the plan bar carry the color.
+    private var background: Color { step < 6 ? .leftBackground : .leftSurface }
 
     var body: some View {
         Group {
@@ -71,39 +70,46 @@ struct OnboardingView: View {
     private var flow: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
+                if isApplying {
+                    progress
+                        .padding(.horizontal, 24)
+                        .padding(.top, 8)
+                }
                 ScrollView {
                     Group {
                         if isTeaching {
                             teaching(minHeight: max(0, geometry.size.height - 84), width: geometry.size.width)
                         } else if isApplying {
-                            application(topSpace: max(24, geometry.size.height * 0.14 - (step == 5 ? 68 : 0)))
+                            // The keypad is up on every setup step, so short
+                            // screens tighten the gaps rather than scroll.
+                            application(compact: geometry.size.height < 720)
                         } else {
                             summary(minHeight: max(0, geometry.size.height - 84))
                         }
                     }
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity)
-                    if isApplying && isEditing && dynamicTypeSize.isAccessibilitySize {
-                        keypad
-                    }
                 }
                 .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                // When large text overflows a setup step, open on the amount and
+                // caption; the question scrolls up above them.
+                .defaultScrollAnchor(isApplying ? .bottom : .top)
                 .id(step)
 
-                if isApplying && isEditing {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        keypad
-                            .padding(8)
-                            .transition(.move(edge: .bottom))
-                    }
-                } else {
-                    navigation
+                if isApplying {
+                    NumpadView(onDigit: { enter(amountText + String($0)) },
+                               onBackspace: { enter(String(amountText.dropLast())) },
+                               keyFill: keyFill)
+                        // On short screens the keys stay at their standard size
+                        // so large text goes to the question and the amount.
+                        .dynamicTypeSize(...(geometry.size.height < 720 ? DynamicTypeSize.large : .xxxLarge))
+                        .padding(.horizontal, 24)
+                        .padding(.top, 12)
                 }
+                navigation
             }
         }
-        // The floating keypad sits 8pt from the screen edge, below the home
-        // indicator area, like the system's inset sheets.
-        .ignoresSafeArea(.container, edges: showsFloatingKeypad ? .bottom : [])
         .foregroundStyle(Color.leftAccent)
         .background(background.ignoresSafeArea())
         .interactiveDismissDisabled()
@@ -165,84 +171,143 @@ struct OnboardingView: View {
         }
     }
 
-    private func application(topSpace: CGFloat) -> some View {
-        VStack(spacing: 24) {
-            allocationBar
-                .padding(.top, topSpace)
-            VStack(spacing: 12) {
+    // Three thin segments under the status bar, one per setup step.
+    private var progress: some View {
+        HStack(spacing: 8) {
+            ForEach(3..<6, id: \.self) { index in
+                Capsule()
+                    .fill(index <= step ? Color.leftAccent : Color.leftDivider)
+                    .frame(height: 4)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(step - 2) of 3")
+    }
+
+    private func application(compact: Bool) -> some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 8) {
                 Text(title)
-                    .font(.dmSans(size: 22, weight: .bold, relativeTo: .title2))
-                    .tracking(-0.44)
+                    .font(.dmSans(size: 28, weight: .medium, relativeTo: .title))
+                    .tracking(-0.84)
+                    .foregroundStyle(Color.leftTextPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Text(detail)
-                    .font(.dmSansSupporting())
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
+                    .font(.dmSans(size: 16, relativeTo: .callout))
+                    .tracking(-0.16)
+                    .foregroundStyle(Color.leftTextSecondary)
+                    .lineSpacing(2)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.top, compact ? 12 : 40)
 
-            if step == 5 {
-                SegmentedControl(options: [false, true], selection: $usesPercent) {
-                    $0 ? "Percentage" : "Amount"
-                }
-                .frame(minHeight: 44)
-                .onChange(of: usesPercent) {
-                    draft.savingsGoal = flatSavings
-                    draft.savingsPercent = usesPercent ? percentSavings : nil
-                    replacesAmount = true
-                }
-            }
-
-            Button {
-                guard !isEditing else { return }
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { isEditing = true }
-                replacesAmount = true
-            } label: {
-                Group {
-                    if step == 5 && usesPercent {
-                        Text(percentSavings / 100, format: .percent.precision(.fractionLength(0...2)))
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(fieldAmount.symbol)
-                                .font(.dmSans(size: 24, weight: .medium, relativeTo: .title2))
-                                .foregroundStyle(Color.leftPlaceholder)
-                            Text(fieldAmount.number)
-                                .foregroundStyle(amount == 0 && !isEditing ? Color.leftPlaceholder : Color.leftAccent)
-                        }
+            VStack(spacing: 20) {
+                if step == 5 {
+                    SegmentedControl(options: [false, true], selection: $usesPercent) {
+                        $0 ? "% of income" : "Amount"
+                    }
+                    .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 240)
+                    .onChange(of: usesPercent) {
+                        draft.savingsGoal = flatSavings
+                        draft.savingsPercent = usesPercent ? percentSavings : nil
+                        amountText = enteredText(for: amount)
                     }
                 }
-                .font(.dmSans(size: 40, weight: .medium, relativeTo: .largeTitle))
-                .tracking(-0.8)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .frame(maxWidth: .infinity, minHeight: 72)
-                .padding(.horizontal, 12)
-                .background(Color.leftBackground, in: RoundedRectangle(cornerRadius: 14))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14)
-                        .strokeBorder(Color.leftDivider, lineWidth: 0.5)
-                }
-                // The focus ring sits outside the field's edge, like a CSS outline.
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(isEditing ? fieldColor : .clear, lineWidth: 2)
-                        .padding(-2)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(step == 3 ? "Monthly income" : step == 4 ? "Monthly recurring expenses" : "Monthly savings")
-            .accessibilityValue(step == 5 && usesPercent ? "\(percentSavings.formatted(.number)) percent" : amount.formatted(.currency(code: "USD")))
-            .accessibilityHint(step == 5 && usesPercent ? "Opens the percentage keypad" : "Opens the whole-dollar keypad")
-
-            if step == 5 && !canContinue {
-                Text("This plan leaves no money for daily spending. Lower savings or go back to adjust income and recurring expenses.")
-                    .font(.dmSansSupporting())
-                    .foregroundStyle(Color.leftFeedbackNegative)
+                amountField
+                planBar
+                Text(caption.text)
+                    .font(.dmSans(size: 13, relativeTo: .footnote))
+                    .tracking(-0.13)
+                    .foregroundStyle(caption.isWarning ? Color.leftFeedbackNegative : Color.leftTextTertiary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, -8)
+                    .contentTransition(.numericText())
             }
+            .padding(.top, step == 5 ? (compact ? 12 : 28) : (compact ? 16 : 40))
         }
         .padding(.bottom, 24)
+        .onAppear {
+            amountText = enteredText(for: amount)
+        }
+    }
+
+    // The amount is drawn in the design's type with its own caret and typed on
+    // the app's keypad, the same one used to log spending. Plan amounts are
+    // whole dollars, so the keypad has no decimal key.
+    // Ink at a low opacity so the keys sit quietly on the grey ground: 6% in
+    // light mode, and 12% of the light ink in dark mode.
+    private var keyFill: Color {
+        Color.leftTextPrimary.opacity(colorScheme == .dark ? 0.12 : 0.06)
+    }
+
+    private var amountField: some View {
+        ZStack {
+            HStack(spacing: 3) {
+                Text(displayedAmount)
+                    .font(.dmSans(size: 56, weight: .medium, relativeTo: .largeTitle))
+                    .tracking(-1.68)
+                    .monospacedDigit()
+                    .foregroundStyle(amountText.isEmpty ? Color.leftPlaceholder : Color.leftTextPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                OnboardingCaret(height: caretHeight)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(step == 3 ? "Monthly income" : step == 4 ? "Monthly recurring expenses"
+                            : usesPercent ? "Savings, percent of income" : "Monthly savings")
+        .accessibilityValue(displayedAmount)
+    }
+
+    private var displayedAmount: String {
+        if step == 5 && usesPercent {
+            return (percentSavings / 100).formatted(.percent.precision(.fractionLength(0)))
+        }
+        return amount.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+    }
+
+    private func enteredText(for value: Decimal) -> String {
+        value > 0 ? NSDecimalNumber(decimal: value).stringValue : ""
+    }
+
+    private func enter(_ text: String) {
+        let digits = String(text.filter { ("0"..."9").contains($0) }.prefix(9))
+        var cleaned = String(digits.drop { $0 == "0" })
+        if cleaned.isEmpty && !digits.isEmpty { cleaned = "0" }
+        if step == 5 && usesPercent, let percent = Int(cleaned), percent > 100 { cleaned = "100" }
+        amountText = cleaned
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+            setAmount(Decimal(string: cleaned) ?? 0)
+        }
+    }
+
+    // What the number means for the rest of the plan, updated as it is typed.
+    private var caption: (text: String, isWarning: Bool) {
+        func money(_ value: Decimal) -> String {
+            value.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+        }
+        switch step {
+        case 3:
+            return ("Everything else in your plan comes out of this", false)
+        case 4:
+            if draft.fixedTotal > draft.incomeTotal {
+                return ("That’s more than your \(money(draft.incomeTotal)) income", true)
+            }
+            return ("\(money(draft.fixedTotal)) of \(money(draft.incomeTotal)) is already spoken for", false)
+        default:
+            guard canContinue else {
+                return ("This plan leaves no money for daily spending. Lower savings or go back to adjust income and recurring expenses.", true)
+            }
+            let daily = "about \(money(draft.dailyRate)) a day"
+            return usesPercent
+                ? ("\(money(draft.savingsAmount)) this month · leaves \(daily)", false)
+                : ("Leaves \(money(draft.monthlySpendable)) to spend · \(daily)", false)
+        }
     }
 
     private func summary(minHeight: CGFloat) -> some View {
@@ -261,7 +326,7 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                allocationBar
+                planBar
             }
             VStack(spacing: 14) {
                 receiptRow("Income", amount: draft.incomeTotal)
@@ -322,74 +387,40 @@ struct OnboardingView: View {
         }
     }
 
-    private var allocationBar: some View {
-        GeometryReader { geometry in
-            let values = segmentValues
-            let total = values.reduce(0, +)
-            HStack(spacing: 6) {
-                ForEach(0..<3) { index in
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill([Color.leftPlanExpenses, .leftPlanSavings, .leftPlanSpendable][index])
-                        .opacity(step == 3 ? 0.2 : (step == 4 && index > 0) || (step == 5 && index == 2) ? 0.3 : 1)
-                        .frame(width: max(0, geometry.size.width - 24) * values[index] / total)
+    // The plan's split as a thin bar. Income is the neutral whole; each step
+    // claims its share in its plan color, and spendable is what remains.
+    private var planBar: some View {
+        let segments = planSegments
+        let total = segments.reduce(0) { $0 + $1.value }
+        return GeometryReader { geometry in
+            let available = max(0, geometry.size.width - CGFloat(segments.count - 1) * 4)
+            HStack(spacing: 4) {
+                ForEach(segments, id: \.id) { segment in
+                    Capsule()
+                        .fill(segment.color)
+                        .frame(width: available * segment.value / total)
                 }
             }
-            .padding(6)
-            .background(Color.leftNeutralFill, in: RoundedRectangle(cornerRadius: 16))
         }
-        .frame(height: 68)
+        .frame(maxWidth: 280)
+        .frame(height: 10)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: segments.map(\.value))
         .accessibilityElement(children: .ignore)
-        .overlay {
-            if step > 3 && draft.incomeTotal > 0 && draft.monthlySpendable <= 0 {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.leftFeedbackOverspentBg)
-                    .padding(6)
-            }
-        }
         .accessibilityLabel("Monthly allocation: recurring expenses, savings, and spendable")
         .accessibilityValue("\(draft.fixedTotal.formatted(.currency(code: "USD"))), \(draft.savingsAmount.formatted(.currency(code: "USD"))), \(draft.monthlySpendable.formatted(.currency(code: "USD")))")
     }
 
-    private var segmentValues: [CGFloat] {
-        guard step > 3, draft.incomeTotal > 0 else { return [1, 1, 1] }
-        let income = NSDecimalNumber(decimal: draft.incomeTotal).doubleValue
-        let values = [draft.fixedTotal, draft.savingsAmount, max(0, draft.monthlySpendable)]
-        // A small visible mark keeps zero and not-yet-entered categories legible.
-        return values.map { max(0.03, CGFloat(NSDecimalNumber(decimal: $0).doubleValue / income)) }
-    }
-
-    private var keypad: some View {
-        VStack(spacing: 12) {
-            NumpadView(onDigit: appendDigit, onBackspace: deleteDigit)
-            actionButton("Confirm", primary: true, action: closeKeypad)
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 32)
-        .padding(.bottom, 24)
-        .background(Color.leftBackground, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .strokeBorder(Color.leftNeutralFill, lineWidth: 0.5)
-                .allowsHitTesting(false)
-        }
-        .overlay(alignment: .top) {
-            Capsule()
-                .fill(Color.leftHandle)
-                .frame(width: 32, height: 4)
-                .padding(.top, 8)
-                .accessibilityHidden(true)
-        }
-        // The handle promises the sheet can be pulled away; doing so keeps the
-        // entered amount, same as Confirm.
-        .gesture(DragGesture(minimumDistance: 20).onEnded { value in
-            if value.translation.height > 60 { closeKeypad() }
-        })
-        .accessibilityAction(.escape, closeKeypad)
-    }
-
-    private func closeKeypad() {
-        HapticFeedback.lightImpact()
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { isEditing = false }
+    private var planSegments: [(id: String, color: Color, value: CGFloat)] {
+        func share(_ value: Decimal) -> CGFloat { CGFloat(NSDecimalNumber(decimal: max(0, value)).doubleValue) }
+        guard step > 3, draft.incomeTotal > 0 else { return [("open", .leftDivider, 1)] }
+        let segments: [(id: String, color: Color, value: CGFloat)] = step == 4
+            ? [("expenses", .leftPlanExpenses, share(draft.fixedTotal)),
+               ("open", .leftDivider, share(draft.incomeTotal - draft.fixedTotal))]
+            : [("expenses", .leftPlanExpenses, share(draft.fixedTotal)),
+               ("savings", .leftPlanSavings, share(draft.savingsAmount)),
+               ("spendable", .leftPlanSpendable, share(draft.monthlySpendable))]
+        let visible = segments.filter { $0.value > 0 }
+        return visible.isEmpty ? [("open", .leftDivider, 1)] : visible
     }
 
     private var navigation: some View {
@@ -398,7 +429,8 @@ struct OnboardingView: View {
                 actionButton("Back", primary: false) { move(by: -1) }
                     .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : 92)
             }
-            actionButton(step == 2 ? "Set up my month" : step == 6 ? "Start using Left" : "Continue", primary: true) {
+            actionButton(step == 2 ? "Set up my month" : step == 5 ? "See today’s budget"
+                         : step == 6 ? "Start using Left" : "Continue", primary: true) {
                 if step == 6 { save() } else { move(by: 1) }
             }
             .disabled(!canContinue)
@@ -427,20 +459,6 @@ struct OnboardingView: View {
         .buttonStyle(OpaqueButtonStyle())
     }
 
-    // Income is the neutral whole, so its focus ring stays neutral.
-    private var fieldColor: Color { step == 4 ? .leftPlanExpenses : step == 5 ? .leftPlanSavings : .leftDivider }
-
-    // Foundation formats the amount; its symbol run is split out so the
-    // prefix can be set smaller and lighter, as in the design.
-    private var fieldAmount: (symbol: String, number: String) {
-        let text = amount.formatted(.currency(code: "USD").precision(.fractionLength(0...2)).attributed)
-        var symbol = "", number = ""
-        for run in text.runs {
-            let part = String(text[run.range].characters)
-            if run.numberSymbol == .currency { symbol += part } else { number += part }
-        }
-        return (symbol, number.trimmingCharacters(in: .whitespaces))
-    }
     private var canContinue: Bool {
         switch step {
         case 3: draft.incomeTotal > 0
@@ -467,23 +485,9 @@ struct OnboardingView: View {
         }
     }
 
-    private func appendDigit(_ digit: Int) {
-        let next = replacesAmount ? Decimal(digit) : amount * 10 + Decimal(digit)
-        guard next <= 999_999_999 else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { setAmount(next) }
-        replacesAmount = false
-    }
-
-    private func deleteDigit() {
-        setAmount(Decimal(NSDecimalNumber(decimal: amount / 10).intValue))
-        replacesAmount = false
-    }
-
     private func move(by delta: Int) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
             step += delta
-            isEditing = false
-            replacesAmount = true
         }
     }
 
@@ -540,9 +544,9 @@ struct OnboardingView: View {
         case 0: "Left turns your monthly plan into one clear number for everyday spending."
         case 1: "Bills in your plan are already covered. You only log everyday purchases."
         case 2: "Whatever you don’t spend carries forward. Larger days use what you’ve built up, and Left adjusts automatically."
-        case 3: "Add the income you expect this month.\nYou can update it later if things change."
-        case 4: "Add rent, utilities, and other recurring costs. Left will account for them automatically."
-        default: "Choose an amount or percentage to protect before Left calculates your daily spending."
+        case 3: "Take-home pay you expect this month. You can split it into sources later."
+        case 4: "Rent, utilities, insurance. A rough total is fine. You can itemize it in Plan."
+        default: "A flat amount, or a share of income so it eases off in a lighter month."
         }
     }
 }
@@ -560,5 +564,25 @@ private struct OnboardingArtworkContrast: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+// The amount's caret, a 3pt bar that blinks like the system's. It holds steady
+// with Reduce Motion.
+private struct OnboardingCaret: View {
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDimmed = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(Color.leftTextPrimary)
+            .frame(width: 3, height: height)
+            .opacity(isDimmed ? 0 : 1)
+            .accessibilityHidden(true)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.5).repeatForever()) { isDimmed = true }
+            }
     }
 }

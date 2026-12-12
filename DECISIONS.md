@@ -687,6 +687,14 @@ focused. An existing item opens without a keyboard. Delete is available only
 when editing, never when creating. Paper designs: "Plan sheets · v1 system
 keyboard" and "Onboarding setup · v1 system keyboard".
 
+*Amended 2026-12-11:* the onboarding setup steps use the app's `NumpadView`
+instead of the system keyboard, in whole dollars with no decimal key. Onboarding
+amounts have no name, so the keypad is the only typing surface. Using it there
+gives people early practice with the keypad they'll use to log spending, and
+it keeps the brand's look. The rest of the Paper layout stays: progress bar,
+large amount with a caret, thin plan bar and live caption. The keys are ink at
+6% on the light ground and at 12% in dark mode.
+
 ### 034. Income repeats or asks each month, with no duration
 **Date:** 2026-10-23 · **Status:** Active *(not yet implemented)* · **Amends:** 022
 **Where:** `Left/Screens/IncomeSheet.swift`, `Left/Components/MonthDurationPicker.swift`,

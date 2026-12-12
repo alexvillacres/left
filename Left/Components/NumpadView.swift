@@ -11,8 +11,10 @@ struct NumpadView: View {
     let onDigit: (Int) -> Void
     let onBackspace: () -> Void
     var onDecimal: (() -> Void)? = nil
+    // Key fill; the default is the system fill used when logging spending.
+    var keyFill: Color = Color(uiColor: .secondarySystemFill)
     var body: some View {
-        NumpadKeys(onDigit: onDigit, onBackspace: onBackspace, onDecimal: onDecimal)
+        NumpadKeys(onDigit: onDigit, onBackspace: onBackspace, onDecimal: onDecimal, keyFill: keyFill)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
@@ -23,6 +25,7 @@ private struct NumpadKeys: View {
     let onDigit: (Int) -> Void
     let onBackspace: () -> Void
     let onDecimal: (() -> Void)?
+    let keyFill: Color
     @ScaledMetric private var keyHeight = 56
 
     private var rows: [[Key]] {
@@ -85,7 +88,7 @@ private struct NumpadKeys: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: keyHeight)
-                .background(Color(uiColor: .secondarySystemFill))
+                .background(keyFill)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
         }
