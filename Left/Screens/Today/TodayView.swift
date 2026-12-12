@@ -7,6 +7,9 @@ struct TodayView: View {
     @State private var activeSpendingSheet: ActiveSpendingSheet?
     @State private var isSettingAside = false
     @State private var isShowingBalance = false
+    // The one-time hint under the balance retires the first time the
+    // breakdown is opened, and never returns.
+    @AppStorage("hasOpenedBalanceBreakdown") private var hasOpenedBalanceBreakdown = false
     @State private var balanceBreakdownHeight: CGFloat = 0
     @State private var pastDate: Date? = nil
     @State private var hasStartedAddButtonEntrance = false
@@ -262,6 +265,15 @@ struct TodayView: View {
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .transition(.opacity)
+                        } else if showsBreakdownHint(plan: plan, snapshot: snapshot) {
+                            // Decorative: VoiceOver already hears the button's hint.
+                            Text("Tap to see how it adds up")
+                                .font(.dmSansSupporting())
+                                .foregroundStyle(Color.leftTextTertiary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityHidden(true)
+                                .transition(.opacity)
                         }
                     }
                 }
@@ -296,6 +308,13 @@ struct TodayView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: overspent)
     }
 
+    // Shown once there is spending to explain, until the breakdown is opened.
+    private func showsBreakdownHint(plan: MonthPlan?, snapshot: DaySnapshot?) -> Bool {
+        guard !hasOpenedBalanceBreakdown, !isShowingBalance, snapshot != nil,
+              let plan, !plan.transactions.isEmpty else { return false }
+        return true
+    }
+
     // Compare at display precision so a fractional-cent deficit that shows as
     // $0.00 never shows a negative state.
     private func isOverspent(_ snapshot: DaySnapshot?) -> Bool {
@@ -323,6 +342,7 @@ struct TodayView: View {
             Button {
                 withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.12)) {
                     isShowingBalance.toggle()
+                    hasOpenedBalanceBreakdown = true
                 }
             } label: {
                 // "left" names the number now that there is no screen title;
@@ -337,6 +357,11 @@ struct TodayView: View {
                         .contentTransition(.numericText())
                         .animation(reduceMotion ? nil : .spring(duration: 0.4), value: snapshot.remaining)
 
+                    // Same chevron as the date pill: says the number opens.
+                    AppIcon(asset: "IconChevronDown", size: 12)
+                        .foregroundStyle(Color.leftTextTertiary)
+                        .rotationEffect(.degrees(isShowingBalance ? 180 : 0))
+                        .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
                 .contentShape(Rectangle())
@@ -346,7 +371,7 @@ struct TodayView: View {
             .accessibilityValue(isShowingBalance ? "Expanded" : "Collapsed")
             .accessibilityHint(isShowingBalance
                                ? "Hides the balance breakdown"
-                               : "Shows the allowance, carried-forward balance, and logged spending based on your plan, and lets you set money aside")
+                               : "Shows how your balance adds up: the allowance, carried-forward balance, and logged spending based on your plan, and lets you set money aside")
         } else {
             Text("$–")
                 .font(.dmSans(size: heroSize, weight: .medium, relativeTo: .largeTitle))
