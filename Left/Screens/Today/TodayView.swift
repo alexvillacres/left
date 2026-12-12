@@ -26,6 +26,9 @@ struct TodayView: View {
     static let addButtonSize: CGFloat = 56
     // HeroMoneyText's font already scales with Dynamic Type.
     private let heroSize: CGFloat = 44
+    // Paper "Normal · reserved slot": the chevron's center sits half the
+    // "left" size above the baseline, i.e. centered on the word.
+    @ScaledMetric(relativeTo: .largeTitle) private var heroChevronLift: CGFloat = 44 * 2 / 3 / 2
 
     private struct ActiveSpendingSheet: Identifiable {
         let id = UUID()
@@ -357,10 +360,13 @@ struct TodayView: View {
                         .contentTransition(.numericText())
                         .animation(reduceMotion ? nil : .spring(duration: 0.4), value: snapshot.remaining)
 
-                    // Same chevron as the date pill: says the number opens.
-                    AppIcon(asset: "IconChevronDown", size: 12)
-                        .foregroundStyle(Color.leftTextTertiary)
+                    // The day arrows' chevron turned down, lighter than
+                    // "left", with a clear gap: says the number opens.
+                    AppIcon(asset: "IconChevronDown", size: ScreenHeaderMetrics.iconSize)
+                        .foregroundStyle(Color.leftIconMuted)
                         .rotationEffect(.degrees(isShowingBalance ? 180 : 0))
+                        .padding(.leading, 14 - AppSpacing.xxs)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + heroChevronLift }
                         .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
