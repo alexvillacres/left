@@ -66,8 +66,8 @@ SwiftUI points; reserve `1 / displayScale` for deliberate physical-pixel hairlin
 | `Left/Screens/AddSpendingView.swift` | Full-screen cents-first spending entry |
 | `Left/Screens/SetAsideView.swift` | Full-screen cents-first set-aside entry and editing |
 | `Left/Screens/OnboardingView.swift` | Introduction leading into monthly setup |
-| `Left/Screens/SettingsView.swift` | Privacy/support links and debug-only backup access |
-| `Left/DataTransfer.swift` | Debug-only JSON export/import and validation |
+| `Left/Screens/SettingsView.swift` | Privacy/support links, export rows, and debug-only import access |
+| `Left/DataTransfer.swift` | JSON and CSV export; debug-only JSON import and validation |
 | `Left/Components/` | Shared controls, derivation, keypad, navigation and sheet chrome |
 | `Left/Palette.swift`, `BudgetFont.swift`, `AppSpacing.swift` | Shared visual conventions |
 | `Left/Components/UI/MoneyText.swift` | Shared currency display |

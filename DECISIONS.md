@@ -878,3 +878,25 @@ and separate.
 views. Keep them out of spending totals. A set-aside is a record of the user's
 intent, not proof of a bank transfer; `confirmedAt` stays unused. A backup
 that already holds allocations now lowers that month's balance on import.
+
+### 042. Export ships in 1.0; import stays debug-only
+**Date:** 2026-12-11 · **Status:** Active
+**Where:** `Left/DataTransfer.swift` — `export(from:)`, `exportSpendingCSV(from:)`;
+`Left/Screens/SettingsView.swift`
+
+Settings offers two exports through the system share sheet: "Export spending", a
+CSV with one row per spending entry and set-aside (date, type, amount, category,
+note), and "Export full backup", the existing JSON envelope with every record.
+JSON import, which replaces data on the device, remains compiled only into Debug
+builds.
+
+**Why:** Left has no account or server, so taking your data out is part of the
+promise that it is yours. Export only reads, and the file goes only where the
+user sends it, so the "no data collected" privacy answers are unchanged. A CSV is
+what most people can actually open. Import is held back because a wrong file or
+tap replaces real data, and a public import format commits every future model
+change to reading old files. A device backup already carries the store.
+
+**Constrains:** CSV amounts are plain decimals with no currency symbol so
+spreadsheets read them as numbers; fields follow RFC 4180 quoting. Shipping
+import later means committing to `schemaVersion` compatibility first.

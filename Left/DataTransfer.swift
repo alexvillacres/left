@@ -1,4 +1,6 @@
-#if DEBUG
+// Export is part of the release app: a full JSON backup and a spending CSV,
+// both shared from Settings. Import replaces data on the device and stays
+// debug-only; see DECISIONS 042.
 import Foundation
 import SwiftData
 
@@ -240,6 +242,49 @@ enum LeftDataTransfer {
                                   records: records)
     }
 
+    // One row per spending entry and per set-aside, oldest first, for opening in
+    // a spreadsheet. Amounts are plain decimals so spreadsheets read them as numbers.
+    static func exportSpendingCSV(from context: ModelContext, now: Date = .now) throws -> URL {
+        let transactions = try context.fetch(FetchDescriptor<Transaction>())
+        let setAsides = try context.fetch(FetchDescriptor<SavingsAllocation>())
+
+        var rows: [(date: Date, fields: [String])] = []
+        rows += transactions.map {
+            ($0.date, ["spending", decimalString($0.amount), $0.category.label, $0.note ?? ""])
+        }
+        rows += setAsides.map {
+            ($0.date, ["set aside", decimalString($0.amount), "", $0.name])
+        }
+        rows.sort { $0.date < $1.date }
+
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.calendar = Calendar(identifier: .gregorian)
+        day.timeZone = .current
+        day.dateFormat = "yyyy-MM-dd"
+
+        var lines = ["date,type,amount,category,note"]
+        lines += rows.map { row in
+            ([day.string(from: row.date)] + row.fields).map(csvField).joined(separator: ",")
+        }
+        let text = lines.joined(separator: "\r\n") + "\r\n"
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("left-spending-\(day.string(from: now)).csv")
+        try Data(text.utf8).write(to: url, options: .atomic)
+        return url
+    }
+
+    // RFC 4180: quote a field that holds a comma, quote or line break, and
+    // double any quotes inside it.
+    static func csvField(_ value: String) -> String {
+        guard value.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else {
+            return value
+        }
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+#if DEBUG
     static func decodeImport(at url: URL) throws -> PendingLeftImport {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -467,6 +512,8 @@ enum LeftDataTransfer {
         }
     }
 
+#endif
+
     nonisolated private static func decimalString(_ value: Decimal) -> String {
         NSDecimalNumber(decimal: value).stringValue
     }
@@ -499,4 +546,3 @@ enum LeftDataTransfer {
         lhs.uuidString < rhs.uuidString
     }
 }
-#endif

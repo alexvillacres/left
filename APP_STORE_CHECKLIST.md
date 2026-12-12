@@ -21,7 +21,8 @@ build results do not certify the current app. Product ideas live in
       or silent in-memory fallback.
 - [x] Privacy and Support rows in Settings. Public destinations still require
       verification below.
-- [x] Debug-only JSON backup/restore; excluded from the release product.
+- [x] Export in Settings (spending CSV and full JSON backup) ships in Release.
+      JSON import stays debug-only and is excluded from the release product.
 - [x] Primary icon configured as `LeftApp.png`; no custom appearance variants.
 - [x] App target set to iOS 17.0 and iPhone-only; portrait orientation configured.
       Project/test deployment settings still include 26.5; do not confuse these
@@ -134,6 +135,8 @@ exist during setup; the completion flag still gates onboarding.
 Debug launch argument `-showCatchUpPrompt` exposes the catch-up prompt for visual
 review. Also verify normal date-driven behavior without that argument.
 
-JSON backup/restore checks belong to development verification: round-trip plans,
-relationships, catch-up ranges and acknowledgement; confirm these controls are
-absent from Release. Debug backup styling is not a public launch requirement.
+Before release, export both files from a Release build and open them: the CSV
+in a spreadsheet (dates, amounts as numbers, notes with commas or quotes intact)
+and the JSON as a complete backup. JSON import checks belong to development
+verification: round-trip plans, relationships, catch-up ranges and
+acknowledgement; confirm import is absent from Release.

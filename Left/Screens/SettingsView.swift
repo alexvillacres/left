@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 // Not a settings screen in the usual sense — nothing here is configurable.
 // It exists because the App Store requires reachable Privacy and Support links,
@@ -8,6 +9,11 @@ struct SettingsView: View {
     var onResetDemo: (() throws -> Void)?
     @State private var isConfirmingDemoReset = false
     @State private var demoResetError: String?
+    @Environment(\.modelContext) private var modelContext
+    // Written when Settings opens, so each row can hand its file straight to
+    // the share sheet. Nil hides a row if the file couldn't be written.
+    @State private var spendingCSV: URL?
+    @State private var fullBackup: URL?
 
     // Both pages must resolve publicly before the first submission: App Review
     // opens them, and a dead link is a rejection.
@@ -34,6 +40,22 @@ struct SettingsView: View {
                                 subtitle: "Questions and feedback",
                                 url: ExternalLink.support)
 
+                        if let spendingCSV {
+                            Divider()
+                                .padding(.horizontal, -AppSpacing.xl)
+                            exportRow(title: "Export spending",
+                                      subtitle: "A spreadsheet of every entry (CSV)",
+                                      file: spendingCSV)
+                        }
+
+                        if let fullBackup {
+                            Divider()
+                                .padding(.horizontal, -AppSpacing.xl)
+                            exportRow(title: "Export full backup",
+                                      subtitle: "Your whole plan and history (JSON)",
+                                      file: fullBackup)
+                        }
+
 #if DEBUG
                         Divider()
                             .padding(.horizontal, -AppSpacing.xl)
@@ -42,7 +64,7 @@ struct SettingsView: View {
                             DataBackupView()
                         } label: {
                             ListRow(title: "Data backup",
-                                    subtitle: "Export or import a JSON backup",
+                                    subtitle: "Import a JSON backup (debug only)",
                                     accessory: .chevron)
                         }
                         .buttonStyle(.plain)
@@ -76,6 +98,7 @@ struct SettingsView: View {
                 .padding(.vertical, AppSpacing.sm)
         }
         .background(Color.leftBackground.ignoresSafeArea())
+        .task { prepareExports() }
 #if DEBUG
         .confirmationDialog("Reset Left Demo?",
                             isPresented: $isConfirmingDemoReset,
@@ -104,6 +127,21 @@ struct SettingsView: View {
 
     // MARK: - Rows
 
+    private func exportRow(title: String, subtitle: String, file: URL) -> some View {
+        ShareLink(item: file) {
+            ListRow(title: title, subtitle: subtitle, accessory: .none)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityHint("Opens the share sheet with \(file.lastPathComponent)")
+    }
+
+    private func prepareExports() {
+        spendingCSV = try? LeftDataTransfer.exportSpendingCSV(from: modelContext)
+        fullBackup = try? LeftDataTransfer.export(from: modelContext)
+    }
+
     private func linkRow(title: String, subtitle: String, url: URL) -> some View {
         Link(destination: url) {
             // Outward arrow rather than a chevron: this leaves the app.
@@ -119,7 +157,7 @@ struct SettingsView: View {
     // The same claim the privacy policy makes, said once where it is actually
     // reassuring. Kept to plain sentences — no lock icons, no badges.
     private var dataNote: some View {
-        Text("Your plan and spending stay on this device. Left has no accounts, no bank connections, and no analytics. Deleting the app deletes the data with it.")
+        Text("Your plan and spending stay on this device. Left has no accounts, no bank connections, and no analytics. Deleting the app deletes the data with it, so export a copy if you want to keep one.")
             .font(.dmSans(.footnote))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

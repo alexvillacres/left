@@ -18,8 +18,9 @@ The experience is organized around three questions:
 | What happened? | Activity | Spending grouped by day within a browsable month, monthly total, and editable/deletable entries |
 | What is my allowance based on? | Plan | This month's income, recurring expenses, savings goals, and an interactive daily-allowance derivation |
 
-Settings, reached from Plan, carries privacy/support links. JSON backup and restore are development
-utilities exposed only in Debug builds.
+Settings, reached from Plan, carries privacy/support links and export: a spending CSV and a full
+JSON backup, shared through the system share sheet. JSON import is a development utility exposed
+only in Debug builds.
 
 ## Current behavior
 
