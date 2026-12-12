@@ -71,3 +71,17 @@ intentional, but it feels sparse.
 **Solution.** Keep it from becoming a preferences panel. If anything is added,
 limit it to things that earn their place, such as a daily reminder time or a
 short "how the daily number works" explainer.
+
+## 7. Onboarding setup steps (after 1.0)
+
+**Problem.** The introduction now matches the Paper design, but the three setup
+steps that follow (income, recurring expenses, savings) still use the app's own
+keypad, a large allocation bar, and a boxed amount field. The Paper frames under
+"Onboarding setup · v1 system keyboard" rebuild them on the Plan sheet pattern.
+
+**Solution.** Deferred to after 1.0 by choice, so the first release ships with
+the current steps. Then rebuild them as designed: a big amount with a caret on
+the system decimal pad through `MoneyField`, a three-part progress bar at the
+top, a thin plan bar that fills in plan colors, and a live caption such as
+"$1,840 of $4,500 is already spoken for". Keep onboarding's gating and saving
+behavior unchanged.
