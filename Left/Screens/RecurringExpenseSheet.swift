@@ -3,7 +3,7 @@ import SwiftData
 
 // Draft values stay local until Save; dismissing the sheet discards them.
 // Reference pattern for fitted sheets: retain both detents and animate selection,
-// anchor actions in UIKit, and reveal expanding controls after resize.
+// pin actions under the content, and reveal expanding controls after resize.
 struct RecurringExpenseSheet: View {
     let plan: MonthPlan
     let expense: FixedExpense?
@@ -123,22 +123,21 @@ struct RecurringExpenseSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
 
-            Color.clear.frame(height: actionsHeight)
-        }
-        .background {
-            ExpenseSheetFooter {
-                actions
-                    .padding(.horizontal, AppSpacing.xl)
-                    .padding(.top, AppSpacing.lg)
-                    .padding(.bottom, AppSpacing.xl)
-                    .background(Color.leftSheet.ignoresSafeArea(.container, edges: .bottom))
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: ExpenseActionsHeight.self, value: proxy.size.height)
-                    })
-                    .onPreferenceChange(ExpenseActionsHeight.self) { height in
-                        if height > 0 { actionsHeight = height }
-                    }
-            }
+            // The actions are part of the SwiftUI layout, pinned under the
+            // scrolling content and lifted by the keyboard. They were once
+            // hosted in a separate UIKit view over the sheet, where they drew
+            // but did not receive taps on device.
+            actions
+                .padding(.horizontal, AppSpacing.xl)
+                .padding(.top, AppSpacing.lg)
+                .padding(.bottom, AppSpacing.xl)
+                .background(Color.leftSheet.ignoresSafeArea(.container, edges: .bottom))
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: ExpenseActionsHeight.self, value: proxy.size.height)
+                })
+                .onPreferenceChange(ExpenseActionsHeight.self) { height in
+                    if height > 0 { actionsHeight = height }
+                }
         }
         .onPreferenceChange(ExpensePickerHeight.self) { height in
             if height > 0 { pickerHeight = height }
@@ -373,80 +372,6 @@ struct RecurringExpenseSheet: View {
 private struct EndDateRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-    }
-}
-
-// UIKit owns the bottom anchor so it follows the presentation controller's
-// animated bounds, rather than SwiftUI's immediately updated target size.
-private struct ExpenseSheetFooter<Content: View>: UIViewControllerRepresentable {
-    @ViewBuilder var content: () -> Content
-
-    func makeUIViewController(context: Context) -> FooterController {
-        FooterController(content: AnyView(content()))
-    }
-
-    func updateUIViewController(_ controller: FooterController, context: Context) {
-        controller.host.rootView = AnyView(content())
-        controller.host.view.invalidateIntrinsicContentSize()
-    }
-
-    static func dismantleUIViewController(_ controller: FooterController, coordinator: ()) {
-        controller.removeFooter()
-    }
-}
-
-// Keep the UIKit controller non-generic to avoid a Release optimizer crash
-// when Swift specializes its deinitializer for the footer's view hierarchy.
-private final class FooterController: UIViewController {
-    let host: UIHostingController<AnyView>
-
-    init(content: AnyView) {
-        host = UIHostingController(rootView: content)
-        host.sizingOptions = .intrinsicContentSize
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func loadView() {
-        view = UIView()
-        view.isUserInteractionEnabled = false
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        attachFooter()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        attachFooter()
-    }
-
-    private func attachFooter() {
-        guard host.parent == nil else { return }
-        var target: UIViewController? = parent
-        while let controller = target, !(controller.presentationController is UISheetPresentationController) {
-            target = controller.parent
-        }
-        guard let target else { return }
-        target.addChild(host)
-        host.view.backgroundColor = .clear
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        target.view.addSubview(host.view)
-        NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: target.view.leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: target.view.trailingAnchor),
-            host.view.bottomAnchor.constraint(equalTo: target.view.keyboardLayoutGuide.topAnchor)
-        ])
-        host.didMove(toParent: target)
-        target.view.layoutIfNeeded()
-    }
-
-    func removeFooter() {
-        host.willMove(toParent: nil)
-        host.view.removeFromSuperview()
-        host.removeFromParent()
     }
 }
 
