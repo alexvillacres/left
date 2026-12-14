@@ -12,6 +12,8 @@ struct AddSpendingView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    // Deletes through AppRoot, which offers Undo, matching swipe-to-delete.
+    @Environment(\.deleteSpending) private var deleteSpending
 
     // Cents-first entry: raw digit string, so typing 6 5 0 → $6.50.
     @State private var digits = ""
@@ -301,8 +303,7 @@ struct AddSpendingView: View {
 
     private func deleteTransaction() {
         guard let transaction else { return }
-        modelContext.delete(transaction)
-        HapticFeedback.lightImpact()
+        deleteSpending(transaction)
         dismiss()
     }
 
