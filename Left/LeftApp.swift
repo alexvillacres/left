@@ -112,9 +112,11 @@ struct AppRoot: View {
     @Query(sort: \MonthPlan.monthStart) private var allPlans: [MonthPlan]
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var onboardingPlan: MonthPlan?
-    // Covers the first frame with a copy of the static launch screen, then
-    // fades once the root knows whether onboarding or home comes first.
+    // Covers the first frame with a copy of the static launch screen. Once
+    // the root knows whether onboarding or home comes first, the mark fades
+    // and then the cover lifts away to reveal that screen.
     @State private var showsLaunchCover = true
+    @State private var showsLaunchMark = true
     @State private var selectedTab: AppTab = .today
     @State private var animateTodayAddButtonOnEntry = false
     @State private var coversZoomCorners = false
@@ -149,8 +151,9 @@ struct AppRoot: View {
         }
         .overlay {
             if showsLaunchCover {
-                LaunchCover()
-                    .transition(.opacity)
+                LaunchCover(showsMark: showsLaunchMark)
+                    .ignoresSafeArea()
+                    .transition(reduceMotion ? .opacity : .move(edge: .top))
             }
         }
         .environment(\.font, .dmSans(.body))
@@ -159,13 +162,28 @@ struct AppRoot: View {
         .task {
             HapticFeedback.prepareLight()
             ensurePlan()
-            withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 0.3)) {
-                showsLaunchCover = false
-            }
+            await revealFirstScreen()
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             ensurePlan()
+        }
+    }
+
+    // The mark always rests on screen for 0.2 s first, so the motion never
+    // starts abruptly. Then the mark fades (0.15 s) and the cover lifts
+    // (0.5 s), each step starting when the last ends. Reduce Motion keeps the
+    // rest and replaces the motion with a short cross-fade.
+    private func revealFirstScreen() async {
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !reduceMotion else {
+            withAnimation(.easeOut(duration: 0.2)) { showsLaunchCover = false }
+            return
+        }
+        withAnimation(.easeOut(duration: 0.15)) {
+            showsLaunchMark = false
+        } completion: {
+            withAnimation(.smooth(duration: 0.5)) { showsLaunchCover = false }
         }
     }
 
@@ -460,14 +478,18 @@ struct AppRoot: View {
 
 // A copy of the static launch screen (UILaunchScreen in Info.plist): the same
 // color and the same image at its natural size, centered on the full screen.
-// It matches the system's launch image exactly, so the handoff is invisible
-// and the only motion is the fade into the first screen.
+// It matches the system's launch image exactly, so the handoff is invisible.
+// Its ground is a step lighter than the app's, so the reveal reads as a
+// surface lifting off the first screen.
 private struct LaunchCover: View {
+    var showsMark = true
+
     var body: some View {
         Color("LaunchBackground")
             .ignoresSafeArea()
             .overlay {
                 Image("LaunchMark")
+                    .opacity(showsMark ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .allowsHitTesting(false)

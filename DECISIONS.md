@@ -906,17 +906,21 @@ import later means committing to `schemaVersion` compatibility first.
 **Where:** `Left/Info.plist` — `UILaunchScreen`; `Left/LeftApp.swift` —
 `AppRoot.body`, `LaunchCover`; assets `LaunchMark`, `LaunchBackground`
 
-The static launch screen is the notch L mark (96 pt, no wordmark) centered on
-the app's grey ground: charcoal on `#F3F3F3` in light, light grey on `#121212`
-in dark. `AppRoot` shows onboarding or home as its root content, chosen from the
-completion flag, instead of drawing home and then presenting onboarding as a
-full-screen cover. A SwiftUI copy of the launch screen covers the first frame
-and fades out in 0.3 s once `ensurePlan` has run. There is no timed delay.
+The static launch screen is the notch L mark (48 pt, no wordmark) centered on
+a ground one step lighter than the app's: charcoal on `#FAFAFA` in light, light
+grey on `#181818` in dark (the sheet colors). `AppRoot` shows onboarding or home
+as its root content, chosen from the completion flag, instead of drawing home
+and then presenting onboarding as a full-screen cover. A SwiftUI copy of the
+launch screen covers the first frame. Once `ensurePlan` has run, the mark rests
+for 0.2 s, fades (0.15 s), and the cover then lifts off the top of the screen
+(0.5 s) to reveal the first screen. Reduce Motion gets a 0.2 s cross-fade after
+the same rest.
 
 **Why:** App Review saw home flash before onboarding on first launch, because
 the cover was only presented from `.task`, after home had rendered. The mark
-ties the first moment to the icon, and the fade makes the handoff calm.
+ties the first moment to the icon, and the lift reads like an iOS reveal.
 
 **Constrains:** Keep `LaunchCover` identical to `UILaunchScreen` (same color
 asset, same image at natural size, centered ignoring safe areas), or the
-handoff will visibly jump. Never hold the cover for a minimum duration.
+handoff will visibly jump. Alex asked for the 0.2 s rest on the mark (it felt
+jerky without it); keep any added hold that short.
