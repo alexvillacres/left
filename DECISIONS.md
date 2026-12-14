@@ -900,3 +900,23 @@ change to reading old files. A device backup already carries the store.
 **Constrains:** CSV amounts are plain decimals with no currency symbol so
 spreadsheets read them as numbers; fields follow RFC 4180 quoting. Shipping
 import later means committing to `schemaVersion` compatibility first.
+
+### 043. Launch screen is the mark; the root decides before it draws
+**Date:** 2026-12-14 · **Status:** Active
+**Where:** `Left/Info.plist` — `UILaunchScreen`; `Left/LeftApp.swift` —
+`AppRoot.body`, `LaunchCover`; assets `LaunchMark`, `LaunchBackground`
+
+The static launch screen is the notch L mark (96 pt, no wordmark) centered on
+the app's grey ground: charcoal on `#F3F3F3` in light, light grey on `#121212`
+in dark. `AppRoot` shows onboarding or home as its root content, chosen from the
+completion flag, instead of drawing home and then presenting onboarding as a
+full-screen cover. A SwiftUI copy of the launch screen covers the first frame
+and fades out in 0.3 s once `ensurePlan` has run. There is no timed delay.
+
+**Why:** App Review saw home flash before onboarding on first launch, because
+the cover was only presented from `.task`, after home had rendered. The mark
+ties the first moment to the icon, and the fade makes the handoff calm.
+
+**Constrains:** Keep `LaunchCover` identical to `UILaunchScreen` (same color
+asset, same image at natural size, centered ignoring safe areas), or the
+handoff will visibly jump. Never hold the cover for a minimum duration.

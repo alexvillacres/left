@@ -112,6 +112,9 @@ struct AppRoot: View {
     @Query(sort: \MonthPlan.monthStart) private var allPlans: [MonthPlan]
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var onboardingPlan: MonthPlan?
+    // Covers the first frame with a copy of the static launch screen, then
+    // fades once the root knows whether onboarding or home comes first.
+    @State private var showsLaunchCover = true
     @State private var selectedTab: AppTab = .today
     @State private var animateTodayAddButtonOnEntry = false
     @State private var coversZoomCorners = false
@@ -127,6 +130,54 @@ struct AppRoot: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
 
     var body: some View {
+        // The onboarding flag is read before anything draws, so a first
+        // launch goes straight to onboarding and never flashes home first.
+        // Onboarding needs a plan, which ensurePlan inserts in the task below;
+        // until then the launch cover shows the plain ground beneath it.
+        ZStack {
+            if hasCompletedOnboarding {
+                mainApp
+                    .transition(.opacity)
+            } else if let onboardingPlan {
+                NavigationStack {
+                    OnboardingView(plan: onboardingPlan, onComplete: finishOnboarding)
+                }
+                .transition(.opacity)
+            } else {
+                Color.leftBackground.ignoresSafeArea()
+            }
+        }
+        .overlay {
+            if showsLaunchCover {
+                LaunchCover()
+                    .transition(.opacity)
+            }
+        }
+        .environment(\.font, .dmSans(.body))
+        .tracking(BudgetTypography.appTracking)
+        .tint(.leftAccent)
+        .task {
+            HapticFeedback.prepareLight()
+            ensurePlan()
+            withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 0.3)) {
+                showsLaunchCover = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            ensurePlan()
+        }
+    }
+
+    private func finishOnboarding() {
+        try? modelContext.save()
+        withAnimation(.smooth(duration: 0.3)) {
+            hasCompletedOnboarding = true
+            onboardingPlan = nil
+        }
+    }
+
+    private var mainApp: some View {
         // Deliberately not a TabView. Stacking the bar under the screen keeps
         // its custom styling and makes the clearance a plain layout fact. The
         // cost is that a tab switch resets that screen's navigation path — acceptable here,
@@ -155,27 +206,7 @@ struct AppRoot: View {
                 .opacity(coversZoomCorners ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .environment(\.font, .dmSans(.body))
-        .tracking(BudgetTypography.appTracking)
-        .tint(.leftAccent)
         .background(Color.leftBackground.ignoresSafeArea())
-        .fullScreenCover(item: $onboardingPlan) { plan in
-            NavigationStack {
-                OnboardingView(plan: plan) {
-                    try? modelContext.save()
-                    hasCompletedOnboarding = true
-                    onboardingPlan = nil
-                }
-            }
-        }
-        .task {
-            HapticFeedback.prepareLight()
-            ensurePlan()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            ensurePlan()
-        }
         .onChange(of: selectedTab) {
             if selectedTab != .plan { opensPlanIncome = false }
         }
@@ -424,5 +455,21 @@ struct AppRoot: View {
         guard plan.carriedGross != carriedGross else { return }
         plan.carriedGross = carriedGross
         try? modelContext.save()
+    }
+}
+
+// A copy of the static launch screen (UILaunchScreen in Info.plist): the same
+// color and the same image at its natural size, centered on the full screen.
+// It matches the system's launch image exactly, so the handoff is invisible
+// and the only motion is the fade into the first screen.
+private struct LaunchCover: View {
+    var body: some View {
+        Color("LaunchBackground")
+            .ignoresSafeArea()
+            .overlay {
+                Image("LaunchMark")
+                    .accessibilityHidden(true)
+            }
+            .allowsHitTesting(false)
     }
 }
