@@ -183,7 +183,11 @@ struct AppRoot: View {
         withAnimation(.easeOut(duration: 0.15)) {
             showsLaunchMark = false
         } completion: {
-            withAnimation(.smooth(duration: 0.5)) { showsLaunchCover = false }
+            // Ease in, so the cover gathers speed and leaves the top in one
+            // sweep. A spring or ease-out slows to a crawl just below the edge.
+            withAnimation(.timingCurve(0.32, 0, 0.67, 0, duration: 0.5)) {
+                showsLaunchCover = false
+            }
         }
     }
 
