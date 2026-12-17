@@ -1,0 +1,256 @@
+import SwiftUI
+
+/// Today's balance as a tick dial (Paper "Today · dial v2 A sheet"): the
+/// latest spending in a pill, a fixed needle over a tick wheel that turns as
+/// the balance changes, today's amount on a curved surface that continues
+/// into the spending list, and tomorrow's starting balance tilted along the
+/// curve to show what spending nothing more today would carry forward.
+///
+/// Motion tuning lives in `TodayDialMotion`.
+struct TodayDial<Center: View>: View {
+    /// What's left today. Turns the wheel when it changes.
+    let remaining: Decimal
+    /// Tomorrow's starting balance if nothing more is spent today, or nil to hide it.
+    let tomorrow: Decimal?
+    /// The most recent spending on the displayed day, or nil to hide the pill.
+    let latestSpending: Decimal?
+    @ViewBuilder var center: () -> Center
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 0) {
+            pill
+                .frame(height: TodayDialMetrics.pillHeight)
+                .padding(.top, TodayDialMetrics.pillTop)
+            // Clear room for the tick rings above the surface's crown.
+            Color.clear.frame(height: TodayDialMetrics.surfaceTop
+                              - TodayDialMetrics.pillTop - TodayDialMetrics.pillHeight)
+            center()
+                .padding(.top, TodayDialMetrics.amountInset)
+        }
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            DialFace(phase: wheelPhase)
+                .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: wheelPhase)
+                .accessibilityHidden(true)
+        }
+        .overlay(alignment: .top) {
+            tomorrowLabel
+        }
+    }
+
+    // MARK: - Wheel
+
+    private var wheelPhase: Double {
+        NSDecimalNumber(decimal: remaining).doubleValue * TodayDialMotion.degreesPerDollar
+    }
+
+    // MARK: - Pill
+
+    @ViewBuilder
+    private var pill: some View {
+        if let latestSpending, latestSpending > 0 {
+            Text(-latestSpending, format: TodayDialMetrics.currency(for: latestSpending))
+                .font(.dmSans(size: 17, relativeTo: .body))
+                .monospacedDigit()
+                .foregroundStyle(Color.leftPlanExpenses)
+                .padding(.horizontal, AppSpacing.md - 2)
+                .frame(minHeight: TodayDialMetrics.pillHeight)
+                .background(Color.leftPlanExpenses.opacity(0.13),
+                            in: RoundedRectangle(cornerRadius: AppSpacing.sm, style: .continuous))
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : TodayDialMotion.pill, value: latestSpending)
+                .accessibilityLabel("Latest spending, \(latestSpending.formatted(.currency(code: "USD")))")
+                .transition(.opacity)
+        } else {
+            Color.clear
+        }
+    }
+
+    // MARK: - Tomorrow
+
+    @ViewBuilder
+    private var tomorrowLabel: some View {
+        // At accessibility sizes the hero fills the crown, so the tilted
+        // number would collide with it.
+        if let tomorrow, !dynamicTypeSize.isAccessibilitySize {
+            GeometryReader { geometry in
+                let angle = TodayDialMetrics.tomorrowAngle
+                let radius = TodayDialMetrics.radius - TodayDialMetrics.tomorrowInset
+                let centerY = TodayDialMetrics.surfaceTop + TodayDialMetrics.radius
+                let radians = angle * .pi / 180
+                // Whole dollars, rounded down, so a growing number stays short
+                // and never promises a cent more than tomorrow brings.
+                Text(tomorrow, format: .currency(code: "USD")
+                    .precision(.fractionLength(0)).rounded(rule: .down))
+                    .font(.dmSans(size: TodayDialMetrics.tomorrowSize, relativeTo: .title2))
+                    .tracking(BudgetTypography.tracking(for: TodayDialMetrics.tomorrowSize))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.leftIconMuted)
+                    // DM Sans ships upright only; slant it like the Paper italic.
+                    .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.2, d: 1, tx: 0, ty: 0))
+                    .fixedSize()
+                    .rotationEffect(.degrees(angle))
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: tomorrow)
+                    .position(x: geometry.size.width / 2 + radius * sin(radians),
+                              y: centerY - radius * cos(radians))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Tomorrow starts at \(tomorrow.formatted(.currency(code: "USD"))) if you spend nothing more today")
+            .transition(.opacity)
+        }
+    }
+}
+
+// MARK: - Tuning
+
+/// Motion for the dial. Adjust here while working on the animation.
+enum TodayDialMotion {
+    /// How far the wheel turns per dollar of balance change. Gray ticks sit
+    /// `TodayDialMetrics.grayStep` apart, so 0.5 moves one tick per $5.
+    static let degreesPerDollar: Double = 0.5
+    /// The wheel and tomorrow's number settle together.
+    static let wheel: Animation = .spring(response: 0.7, dampingFraction: 0.78)
+    static let pill: Animation = .spring(duration: 0.4)
+}
+
+/// Geometry from the Paper frame, in points.
+enum TodayDialMetrics {
+    static let radius: CGFloat = 400
+    /// Top of the surface's crown, from the top of the dial.
+    static let surfaceTop: CGFloat = 98
+    static let pillTop: CGFloat = 10
+    static let pillHeight: CGFloat = 29
+    static let amountInset: CGFloat = 8
+
+    // Ring offsets outward from the surface edge.
+    static let grayRing: ClosedRange<CGFloat> = 5...19
+    static let accentRing: ClosedRange<CGFloat> = 33...41
+    static let needle: ClosedRange<CGFloat> = 4...23
+
+    static let grayStep: Double = 2.5
+    static let accentStep: Double = 1.25
+    /// The accent ring fades out by this many degrees from the needle.
+    static let accentSpan: Double = 24
+    static let graySpan: Double = 40
+
+    /// Far enough along the curve to clear a four-digit balance.
+    static let tomorrowAngle: Double = 21
+    /// How far inside the surface edge tomorrow's number sits.
+    static let tomorrowInset: CGFloat = 40
+    static let tomorrowSize: CGFloat = 22
+
+    /// Whole amounts drop the cents, as in the design; others keep them.
+    static func currency(for amount: Decimal) -> Decimal.FormatStyle.Currency {
+        let isWhole = amount.rounded(scale: 0, mode: .plain) == amount.rounded(scale: 2, mode: .bankers)
+        return .currency(code: "USD").precision(.fractionLength(isWhole ? 0 : 2))
+    }
+}
+
+// MARK: - Face
+
+/// The surface, both tick rings and the needle. Animatable so the rings turn
+/// smoothly between balances while the needle and fades stay put.
+private struct DialFace: View, Animatable {
+    var phase: Double
+
+    var animatableData: Double {
+        get { phase }
+        set { phase = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let r = TodayDialMetrics.radius
+            let center = CGPoint(x: size.width / 2, y: TodayDialMetrics.surfaceTop + r)
+
+            context.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r,
+                                                width: r * 2, height: r * 2)),
+                         with: .color(.leftSurface))
+
+            func tick(_ degrees: Double, _ ring: ClosedRange<CGFloat>) -> Path {
+                let radians = degrees * .pi / 180
+                let dx = CGFloat(sin(radians)), dy = CGFloat(cos(radians))
+                var path = Path()
+                path.move(to: CGPoint(x: center.x + (r + ring.lowerBound) * dx,
+                                      y: center.y - (r + ring.lowerBound) * dy))
+                path.addLine(to: CGPoint(x: center.x + (r + ring.upperBound) * dx,
+                                         y: center.y - (r + ring.upperBound) * dy))
+                return path
+            }
+
+            // Gray ring: turns with the balance; skips the slot under the needle.
+            let grayStep = TodayDialMetrics.grayStep
+            let grayOffset = phase.truncatingRemainder(dividingBy: grayStep)
+            var gray = Path()
+            var angle = -TodayDialMetrics.graySpan + grayOffset
+            while angle <= TodayDialMetrics.graySpan + grayStep {
+                if abs(angle) > grayStep * 0.35 {
+                    gray.addPath(tick(angle, TodayDialMetrics.grayRing))
+                }
+                angle += grayStep
+            }
+            context.stroke(gray, with: .color(.leftHandle), lineWidth: 1.5)
+
+            // Accent ring: turns too, fading toward the edges.
+            let accentStep = TodayDialMetrics.accentStep
+            let span = TodayDialMetrics.accentSpan
+            var accentAngle = -span - accentStep + phase.truncatingRemainder(dividingBy: accentStep)
+            while accentAngle <= span + accentStep {
+                let t = min(1, abs(accentAngle) / span)
+                let opacity = max(0, 1 - pow(t, 1.6))
+                if opacity > 0.02 {
+                    context.stroke(tick(accentAngle, TodayDialMetrics.accentRing),
+                                   with: .color(.leftPlanExpenses.opacity(opacity)),
+                                   lineWidth: 1.5)
+                }
+                accentAngle += accentStep
+            }
+
+            context.stroke(tick(0, TodayDialMetrics.needle),
+                           with: .color(.leftPlanExpenses), lineWidth: 2)
+        }
+    }
+}
+
+#Preview("Dial") {
+    struct Demo: View {
+        @State private var remaining: Decimal = 104
+        @State private var latest: Decimal? = nil
+
+        var body: some View {
+            VStack(spacing: 0) {
+                TodayDial(remaining: remaining, tomorrow: remaining + 91, latestSpending: latest) {
+                    VStack(spacing: AppSpacing.xxs) {
+                        HeroMoneyText(amount: remaining, size: 44, weight: .medium,
+                                      showsCents: false)
+                            .contentTransition(.numericText())
+                            .animation(.spring(duration: 0.4), value: remaining)
+                        Text("left today")
+                            .font(.dmSans(size: 15, relativeTo: .subheadline))
+                            .foregroundStyle(Color.leftTextTertiary)
+                    }
+                }
+                Color.leftSurface
+                    .overlay {
+                        HStack {
+                            Button("Spend $5") { spend(5) }
+                            Button("Spend $32") { spend(32) }
+                            Button("Undo") { remaining += latest ?? 0; latest = nil }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+            }
+            .background(Color.leftBackground)
+        }
+
+        private func spend(_ amount: Decimal) {
+            latest = amount
+            remaining -= amount
+        }
+    }
+    return Demo()
+}
