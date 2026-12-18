@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Today's balance as a tick dial (Paper "Today · dial v2 A sheet"): the
-/// latest spending in a pill, a fixed needle over a tick wheel that turns as
+/// day's total spending in a pill, a fixed needle over a tick wheel that turns as
 /// the balance changes, today's amount on a curved surface that continues
 /// into the spending list, and the day's allowance minus its spending tilted
 /// above the rings: what the day adds to the balance that carries forward.
@@ -12,8 +12,8 @@ struct TodayDial<Center: View>: View {
     let remaining: Decimal
     /// The day's allowance minus its spending, or nil to hide it.
     let dayGain: Decimal?
-    /// The most recent spending on the displayed day, or nil to hide the pill.
-    let latestSpending: Decimal?
+    /// Everything spent on the displayed day; the pill hides at zero.
+    let spentToday: Decimal?
     @ViewBuilder var center: () -> Center
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,8 +51,8 @@ struct TodayDial<Center: View>: View {
 
     @ViewBuilder
     private var pill: some View {
-        if let latestSpending, latestSpending > 0 {
-            Text(-latestSpending, format: TodayDialMetrics.currency(for: latestSpending))
+        if let spentToday, spentToday > 0 {
+            Text(-spentToday, format: TodayDialMetrics.currency(for: spentToday))
                 .font(.dmSans(size: 17, relativeTo: .body))
                 .monospacedDigit()
                 .foregroundStyle(Color.leftPlanExpenses)
@@ -61,8 +61,8 @@ struct TodayDial<Center: View>: View {
                 .background(Color.leftPlanExpenses.opacity(0.13),
                             in: RoundedRectangle(cornerRadius: AppSpacing.sm, style: .continuous))
                 .contentTransition(.numericText())
-                .animation(reduceMotion ? nil : TodayDialMotion.pill, value: latestSpending)
-                .accessibilityLabel("Latest spending, \(latestSpending.formatted(.currency(code: "USD")))")
+                .animation(reduceMotion ? nil : TodayDialMotion.pill, value: spentToday)
+                .accessibilityLabel("Spent this day, \(spentToday.formatted(.currency(code: "USD")))")
                 .transition(.opacity)
         } else {
             Color.clear
@@ -234,7 +234,7 @@ private struct DialFace: View, Animatable {
 
         var body: some View {
             VStack(spacing: 0) {
-                TodayDial(remaining: remaining, dayGain: 91 - spentToday, latestSpending: latest) {
+                TodayDial(remaining: remaining, dayGain: 91 - spentToday, spentToday: spentToday) {
                     VStack(spacing: AppSpacing.xxs) {
                         HeroMoneyText(amount: remaining, size: 44, weight: .medium,
                                       showsCents: false)

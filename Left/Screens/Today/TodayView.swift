@@ -338,7 +338,7 @@ struct TodayView: View {
 
             TodayDial(remaining: snapshot.displayedRemaining,
                       dayGain: snapshot.allowanceLeft,
-                      latestSpending: snapshot.transactions.first?.amount) {
+                      spentToday: snapshot.displayedSpent) {
                 VStack(spacing: AppSpacing.xxs) {
                     dialAmount(snapshot: snapshot)
 
