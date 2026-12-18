@@ -7,8 +7,8 @@ struct TodayView: View {
     @State private var activeSpendingSheet: ActiveSpendingSheet?
     @State private var isSettingAside = false
     @State private var isShowingBalance = false
-    // Set aside opens full screen once the balance sheet has gone.
-    @State private var opensSetAsideAfterSheet = false
+    // Set aside opens full screen once the balance modal has gone.
+    @State private var opensSetAsideAfterModal = false
     // The one-time hint under the balance retires the first time the
     // breakdown is opened, and never returns.
     @AppStorage("hasOpenedBalanceBreakdown") private var hasOpenedBalanceBreakdown = false
@@ -27,6 +27,13 @@ struct TodayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     static let addButtonSize: CGFloat = 56
     private static let listFadeHeight: CGFloat = 140
+
+    /// Presents or removes a full-screen cover without the system slide.
+    static func withoutCoverAnimation(_ change: () -> Void) {
+        var transaction = SwiftUI.Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
+    }
     // HeroMoneyText's font already scales with Dynamic Type.
     private let heroSize: CGFloat = 44
     // Chevron after "left", proportioned from Paper "Normal · reserved slot"
@@ -122,21 +129,21 @@ struct TodayView: View {
                                   active: sheet.transaction == nil && !reduceMotion)
             }
         }
-        // With the dial, the breakdown is a sheet so the screen never shifts.
-        .sheet(isPresented: Binding(get: { showsDial && isShowingBalance },
-                                    set: { isShowingBalance = $0 }),
-               onDismiss: {
-                   if opensSetAsideAfterSheet {
-                       opensSetAsideAfterSheet = false
-                       isSettingAside = true
-                   }
-               }) {
+        // With the dial, the breakdown is a centered modal over the whole
+        // screen, tab bar included, so nothing beneath shifts. The cover's
+        // own slide is turned off; the modal fades and scales itself.
+        .fullScreenCover(isPresented: Binding(get: { showsDial && isShowingBalance },
+                                              set: { isShowingBalance = $0 }),
+                         onDismiss: {
+                             if opensSetAsideAfterModal {
+                                 opensSetAsideAfterModal = false
+                                 isSettingAside = true
+                             }
+                         }) {
             if let snapshot {
-                TodayBalanceSheet(day: snapshot, isToday: isToday,
-                                  onSetAside: canSetAside ? {
-                                      opensSetAsideAfterSheet = true
-                                      isShowingBalance = false
-                                  } : nil)
+                TodayBalanceModal(day: snapshot, isToday: isToday,
+                                  onSetAside: canSetAside ? { opensSetAsideAfterModal = true } : nil,
+                                  onClose: { Self.withoutCoverAnimation { isShowingBalance = false } })
             }
         }
         .fullScreenCover(isPresented: $isSettingAside) {
@@ -396,7 +403,7 @@ struct TodayView: View {
         let isWhole = amount.rounded(scale: 0, mode: .plain) == amount
         let state = snapshot.isOver ? "over" : "left"
         return Button {
-            isShowingBalance = true
+            Self.withoutCoverAnimation { isShowingBalance = true }
             hasOpenedBalanceBreakdown = true
         } label: {
             VStack(spacing: 0) {

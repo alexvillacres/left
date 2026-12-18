@@ -83,14 +83,20 @@ struct TodayBalanceBreakdown: View {
     }
 }
 
-/// The breakdown on a short sheet, opened from the dial's amount so the
-/// screen beneath never shifts.
-struct TodayBalanceSheet: View {
+/// The breakdown as a centered modal card over a dimmed screen, opened from
+/// the dial's amount. Presented in a full-screen cover without the system
+/// slide; it fades and scales itself in and out. Tapping the dimmed area,
+/// the close button, or Escape closes it.
+struct TodayBalanceModal: View {
     let day: BalanceDay
     let isToday: Bool
+    /// Marks that Set aside should open once the modal has gone.
     var onSetAside: (() -> Void)? = nil
-    @State private var contentHeight: CGFloat = 360
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Removes the cover; called after the modal has animated out.
+    let onClose: () -> Void
+
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
         isToday ? "Today’s balance" : day.date.formatted(.dateTime.weekday(.wide).month(.wide).day())
@@ -101,33 +107,63 @@ struct TodayBalanceSheet: View {
     }
 
     var body: some View {
+        ZStack {
+            Color.leftScrim
+                .ignoresSafeArea()
+                .opacity(isShown ? 1 : 0)
+                .onTapGesture { close() }
+                .accessibilityHidden(true)
+
+            card
+                .padding(.horizontal, AppSpacing.lg)
+                .opacity(isShown ? 1 : 0)
+                .scaleEffect(isShown || reduceMotion ? 1 : 0.94)
+        }
+        .presentationBackground(.clear)
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) {
+                isShown = true
+            }
+        }
+    }
+
+    private var card: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                PlanSheetHeader(title: title, subtitle: subtitle)
-                TodayBalanceBreakdown(day: day, onSetAside: onSetAside)
+                HStack(alignment: .top) {
+                    PlanSheetHeader(title: title, subtitle: subtitle)
+                    Spacer(minLength: AppSpacing.sm)
+                    Button(action: close) {
+                        AppIcon(asset: "IconClose", size: 16)
+                            .foregroundStyle(Color.leftTextSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, -AppSpacing.sm)
+                    .padding(.trailing, -AppSpacing.sm)
+                    .accessibilityLabel("Close")
+                }
+                TodayBalanceBreakdown(day: day, onSetAside: onSetAside.map { mark in
+                    { mark(); close() }
+                })
             }
-            .padding(.horizontal, AppSpacing.xl)
-            .padding(.top, AppSpacing.xl)
-            .padding(.bottom, AppSpacing.lg)
-            .background(GeometryReader { proxy in
-                Color.clear.preference(key: TodayBalanceSheetHeight.self, value: proxy.size.height)
-            })
+            .padding(AppSpacing.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .onPreferenceChange(TodayBalanceSheetHeight.self) { height in
-            if height > 0 { contentHeight = height }
-        }
-        .background(Color.leftSheet.ignoresSafeArea())
-        .presentationBackground(Color.leftSheet)
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(32)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Color.leftSheet, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 24, y: 8)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { close() }
     }
-}
 
-private struct TodayBalanceSheetHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+    private func close() {
+        guard isShown else { return }
+        withAnimation(reduceMotion ? .easeIn(duration: 0.12) : .easeIn(duration: 0.18)) {
+            isShown = false
+        } completion: {
+            onClose()
+        }
     }
 }
