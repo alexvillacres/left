@@ -337,7 +337,7 @@ struct TodayView: View {
                 .environment(\.periodPillFill, Color.leftNeutralFill)
 
             TodayDial(remaining: snapshot.displayedRemaining,
-                      tomorrow: isToday ? plan.tomorrowStartingBalance(after: snapshot) : nil,
+                      dayGain: snapshot.allowanceLeft,
                       latestSpending: snapshot.transactions.first?.amount) {
                 VStack(spacing: AppSpacing.xxs) {
                     dialAmount(snapshot: snapshot)

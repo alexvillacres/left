@@ -3,15 +3,15 @@ import SwiftUI
 /// Today's balance as a tick dial (Paper "Today · dial v2 A sheet"): the
 /// latest spending in a pill, a fixed needle over a tick wheel that turns as
 /// the balance changes, today's amount on a curved surface that continues
-/// into the spending list, and tomorrow's starting balance tilted along the
-/// curve to show what spending nothing more today would carry forward.
+/// into the spending list, and the day's allowance minus its spending tilted
+/// above the rings: what the day adds to the balance that carries forward.
 ///
 /// Motion tuning lives in `TodayDialMotion`.
 struct TodayDial<Center: View>: View {
     /// What's left today. Turns the wheel when it changes.
     let remaining: Decimal
-    /// Tomorrow's starting balance if nothing more is spent today, or nil to hide it.
-    let tomorrow: Decimal?
+    /// The day's allowance minus its spending, or nil to hide it.
+    let dayGain: Decimal?
     /// The most recent spending on the displayed day, or nil to hide the pill.
     let latestSpending: Decimal?
     @ViewBuilder var center: () -> Center
@@ -37,7 +37,7 @@ struct TodayDial<Center: View>: View {
                 .accessibilityHidden(true)
         }
         .overlay(alignment: .top) {
-            tomorrowLabel
+            dayGainLabel
         }
     }
 
@@ -72,32 +72,34 @@ struct TodayDial<Center: View>: View {
     // MARK: - Tomorrow
 
     @ViewBuilder
-    private var tomorrowLabel: some View {
+    private var dayGainLabel: some View {
         // At accessibility sizes the hero fills the crown, so the tilted
         // number would collide with it.
-        if let tomorrow, !dynamicTypeSize.isAccessibilitySize {
+        if let dayGain, !dynamicTypeSize.isAccessibilitySize {
             GeometryReader { geometry in
-                let angle = TodayDialMetrics.tomorrowAngle
-                let radius = TodayDialMetrics.radius + TodayDialMetrics.tomorrowOffset
+                let angle = TodayDialMetrics.dayGainAngle
+                let radius = TodayDialMetrics.radius + TodayDialMetrics.dayGainOffset
                 let centerY = TodayDialMetrics.surfaceTop + TodayDialMetrics.radius
                 let radians = angle * .pi / 180
-                // Whole dollars, rounded down, so a growing number stays short
-                // and never promises a cent more than tomorrow brings.
-                Text(tomorrow, format: .currency(code: "USD")
+                // Whole dollars, rounded down, so it never claims a cent more
+                // than the day leaves (or a cent less than it overspent).
+                Text(dayGain, format: .currency(code: "USD").sign(strategy: .always())
                     .precision(.fractionLength(0)).rounded(rule: .down))
-                    .font(.dmSans(size: TodayDialMetrics.tomorrowSize, relativeTo: .body))
-                    .tracking(BudgetTypography.tracking(for: TodayDialMetrics.tomorrowSize))
+                    .font(.dmSans(size: TodayDialMetrics.dayGainSize, relativeTo: .body))
+                    .tracking(BudgetTypography.tracking(for: TodayDialMetrics.dayGainSize))
                     .monospacedDigit()
                     .foregroundStyle(Color.leftIconMuted)
                     .fixedSize()
                     .rotationEffect(.degrees(angle))
                     .contentTransition(.numericText())
-                    .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: tomorrow)
+                    .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: dayGain)
                     .position(x: geometry.size.width / 2 + radius * sin(radians),
                               y: centerY - radius * cos(radians))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Tomorrow starts at \(tomorrow.formatted(.currency(code: "USD"))) if you spend nothing more today")
+            .accessibilityLabel(dayGain < 0
+                ? "\((-dayGain).formatted(.currency(code: "USD"))) over this day's allowance"
+                : "\(dayGain.formatted(.currency(code: "USD"))) of this day's allowance unspent")
             .transition(.opacity)
         }
     }
@@ -114,7 +116,7 @@ enum TodayDialMotion {
     /// one gray tick per $5.
     static let grayDegreesPerDollar: Double = 0.5
     static let accentDegreesPerDollar: Double = -0.5
-    /// The wheel and tomorrow's number settle together.
+    /// The wheel and the day's gain settle together.
     static let wheel: Animation = .spring(response: 0.7, dampingFraction: 0.78)
     static let pill: Animation = .spring(duration: 0.4)
 }
@@ -139,13 +141,13 @@ enum TodayDialMetrics {
     static let accentSpan: Double = 24
     static let graySpan: Double = 40
 
-    /// Tomorrow's number rides above the rings on the gray ground, clear of
+    /// The day's gain rides above the rings on the gray ground, clear of
     /// however long today's amount grows.
-    static let tomorrowAngle: Double = 16
-    /// How far outside the surface edge tomorrow's number sits, past the
+    static let dayGainAngle: Double = 16
+    /// How far outside the surface edge the day's gain sits, past the
     /// orange ring.
-    static let tomorrowOffset: CGFloat = 68
-    static let tomorrowSize: CGFloat = 17
+    static let dayGainOffset: CGFloat = 68
+    static let dayGainSize: CGFloat = 17
 
     /// Whole amounts drop the cents, as in the design; others keep them.
     static func currency(for amount: Decimal) -> Decimal.FormatStyle.Currency {
@@ -228,10 +230,11 @@ private struct DialFace: View, Animatable {
     struct Demo: View {
         @State private var remaining: Decimal = 104
         @State private var latest: Decimal? = nil
+        @State private var spentToday: Decimal = 0
 
         var body: some View {
             VStack(spacing: 0) {
-                TodayDial(remaining: remaining, tomorrow: remaining + 91, latestSpending: latest) {
+                TodayDial(remaining: remaining, dayGain: 91 - spentToday, latestSpending: latest) {
                     VStack(spacing: AppSpacing.xxs) {
                         HeroMoneyText(amount: remaining, size: 44, weight: .medium,
                                       showsCents: false)
@@ -247,7 +250,11 @@ private struct DialFace: View, Animatable {
                         HStack {
                             Button("Spend $5") { spend(5) }
                             Button("Spend $32") { spend(32) }
-                            Button("Undo") { remaining += latest ?? 0; latest = nil }
+                            Button("Undo") {
+                                remaining += latest ?? 0
+                                spentToday -= latest ?? 0
+                                latest = nil
+                            }
                         }
                         .buttonStyle(.bordered)
                     }
@@ -258,6 +265,7 @@ private struct DialFace: View, Animatable {
         private func spend(_ amount: Decimal) {
             latest = amount
             remaining -= amount
+            spentToday += amount
         }
     }
     return Demo()
