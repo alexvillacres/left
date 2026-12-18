@@ -7,6 +7,8 @@ struct TodayView: View {
     @State private var activeSpendingSheet: ActiveSpendingSheet?
     @State private var isSettingAside = false
     @State private var isShowingBalance = false
+    // Set aside opens full screen once the balance sheet has gone.
+    @State private var opensSetAsideAfterSheet = false
     // The one-time hint under the balance retires the first time the
     // breakdown is opened, and never returns.
     @AppStorage("hasOpenedBalanceBreakdown") private var hasOpenedBalanceBreakdown = false
@@ -24,6 +26,7 @@ struct TodayView: View {
     @Environment(\.deleteSpending) private var deleteSpending
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     static let addButtonSize: CGFloat = 56
+    private static let listFadeHeight: CGFloat = 140
     // HeroMoneyText's font already scales with Dynamic Type.
     private let heroSize: CGFloat = 44
     // Chevron after "left", proportioned from Paper "Normal · reserved slot"
@@ -34,6 +37,9 @@ struct TodayView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var heroChevronSize: CGFloat = 44 * 2 / 3 * 0.79
     @ScaledMetric(relativeTo: .largeTitle) private var heroChevronGap: CGFloat = 44 * 2 / 3 * 0.55
     @ScaledMetric(relativeTo: .largeTitle) private var heroChevronLift: CGFloat = 44 * 2 / 3 * 0.34
+    // The dial's chevron after "left today", sized from its 15-point label
+    // by the same 0.79 ratio as the hero chevron.
+    @ScaledMetric(relativeTo: .subheadline) private var dialChevronSize: CGFloat = 15 * 0.79
 
     private struct ActiveSpendingSheet: Identifiable {
         let id = UUID()
@@ -67,14 +73,13 @@ struct TodayView: View {
 
     var body: some View {
         let snapshot = plan.map(makeSnapshot)
+        let showsDial = snapshot != nil && plan?.needsIncomeSetup == false
 
         NavigationStack {
             GeometryReader { geometry in
-                let showsDial = snapshot != nil && plan?.needsIncomeSetup == false
                 VStack(spacing: 0) {
                     if let plan, let snapshot, showsDial {
-                        dialSection(plan: plan, snapshot: snapshot,
-                                    maxBreakdownHeight: geometry.size.height * 0.45)
+                        dialSection(plan: plan, snapshot: snapshot)
                     } else {
                         heroSection(plan: plan, snapshot: snapshot,
                                     maxBreakdownHeight: geometry.size.height * 0.45)
@@ -115,6 +120,23 @@ struct TodayView: View {
                 .morphDestination(id: Self.addSpendingMorphID,
                                   in: addSpendingMorph,
                                   active: sheet.transaction == nil && !reduceMotion)
+            }
+        }
+        // With the dial, the breakdown is a sheet so the screen never shifts.
+        .sheet(isPresented: Binding(get: { showsDial && isShowingBalance },
+                                    set: { isShowingBalance = $0 }),
+               onDismiss: {
+                   if opensSetAsideAfterSheet {
+                       opensSetAsideAfterSheet = false
+                       isSettingAside = true
+                   }
+               }) {
+            if let snapshot {
+                TodayBalanceSheet(day: snapshot, isToday: isToday,
+                                  onSetAside: canSetAside ? {
+                                      opensSetAsideAfterSheet = true
+                                      isShowingBalance = false
+                                  } : nil)
             }
         }
         .fullScreenCover(isPresented: $isSettingAside) {
@@ -326,8 +348,7 @@ struct TodayView: View {
 
     // The dial replaces the header once there is a balance to show; setup
     // and income gaps keep the plain headline.
-    private func dialSection(plan: MonthPlan, snapshot: DaySnapshot,
-                             maxBreakdownHeight: CGFloat) -> some View {
+    private func dialSection(plan: MonthPlan, snapshot: DaySnapshot) -> some View {
         let overspent = isOverspent(snapshot)
         return VStack(spacing: 0) {
             periodRow
@@ -336,7 +357,8 @@ struct TodayView: View {
                 .foregroundStyle(Color.leftTextPrimary, Color.leftTextSecondary, Color.leftTextSecondary)
                 .environment(\.periodPillFill, Color.leftNeutralFill)
 
-            TodayDial(remaining: snapshot.displayedRemaining,
+            TodayDial(day: snapshot.date,
+                      remaining: snapshot.displayedRemaining,
                       dayGain: snapshot.allowanceLeft,
                       spentToday: snapshot.displayedSpent) {
                 VStack(spacing: AppSpacing.xxs) {
@@ -362,29 +384,7 @@ struct TodayView: View {
                     }
                 }
                 .padding(.horizontal, AppSpacing.xl)
-            }
-
-            ScrollView {
-                balanceBreakdown(snapshot)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .background {
-                        GeometryReader { geometry in
-                            Color.clear.preference(key: BalanceBreakdownHeightKey.self,
-                                                   value: geometry.size.height)
-                        }
-                    }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: isShowingBalance ? min(balanceBreakdownHeight, maxBreakdownHeight) : 0)
-            .opacity(isShowingBalance ? 1 : 0)
-            .accessibilityHidden(!isShowingBalance)
-            .padding(.horizontal, AppSpacing.xl)
-            .padding(.top, isShowingBalance ? AppSpacing.xl : 0)
-            .padding(.bottom, isShowingBalance ? AppSpacing.sm : 0)
-            .frame(maxWidth: .infinity)
-            .background(Color.leftSurface)
-            .onPreferenceChange(BalanceBreakdownHeightKey.self) { height in
-                balanceBreakdownHeight = height
+                .padding(.bottom, AppSpacing.sm)
             }
         }
         .background(Color.leftBackground)
@@ -396,29 +396,30 @@ struct TodayView: View {
         let isWhole = amount.rounded(scale: 0, mode: .plain) == amount
         let state = snapshot.isOver ? "over" : "left"
         return Button {
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.12)) {
-                isShowingBalance.toggle()
-                hasOpenedBalanceBreakdown = true
-            }
+            isShowingBalance = true
+            hasOpenedBalanceBreakdown = true
         } label: {
             VStack(spacing: 0) {
                 HeroMoneyText(amount: amount, size: heroSize, weight: .medium, showsCents: !isWhole)
                     .foregroundStyle(Color.leftTextPrimary)
                     .contentTransition(.numericText())
                     .animation(reduceMotion ? nil : .spring(duration: 0.4), value: snapshot.remaining)
-                Text(isToday ? "\(state) today" : state)
-                    .font(.dmSans(size: 15, relativeTo: .subheadline))
-                    .foregroundStyle(snapshot.isOver ? Color.leftFeedbackNegative : Color.leftTextTertiary)
+                // The chevron says the number opens, as on the old headline.
+                HStack(spacing: AppSpacing.xxs) {
+                    Text(isToday ? "\(state) today" : state)
+                        .font(.dmSans(size: 15, relativeTo: .subheadline))
+                        .foregroundStyle(snapshot.isOver ? Color.leftFeedbackNegative : Color.leftTextTertiary)
+                    AppIcon(asset: "IconChevronDown", size: dialChevronSize)
+                        .foregroundStyle(Color.leftIconMuted)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(amount.formatted(.currency(code: "USD"))) \(state)\(isToday ? (snapshot.isOver ? " today" : " to spend today") : " on " + snapshot.date.formatted(.dateTime.month(.wide).day()))")
-        .accessibilityValue(isShowingBalance ? "Expanded" : "Collapsed")
-        .accessibilityHint(isShowingBalance
-                           ? "Hides the balance breakdown"
-                           : "Shows how your balance adds up: the allowance, carried-forward balance, and logged spending based on your plan, and lets you set money aside")
+        .accessibilityHint("Shows how your balance adds up: the allowance, carried-forward balance, and logged spending based on your plan, and lets you set money aside")
     }
 
     // Shown once there is spending to explain, until the breakdown is opened.
@@ -584,7 +585,8 @@ struct TodayView: View {
                                      onSurface: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             transactionList(transactions, crossingEntry: crossingEntry,
-                            ground: onSurface ? Color.leftSurface : Color.leftBackground)
+                            ground: onSurface ? Color.leftSurface : Color.leftBackground,
+                            bottomMargin: onSurface ? Self.listFadeHeight : Self.addButtonSize + AppSpacing.xl * 2)
         }
         .padding(.top, AppSpacing.xs)
         // On the dial's surface, rows fade out as they scroll toward the add button.
@@ -592,7 +594,7 @@ struct TodayView: View {
             if onSurface {
                 LinearGradient(colors: [Color.leftSurface.opacity(0), Color.leftSurface],
                                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.85))
-                    .frame(height: 140)
+                    .frame(height: Self.listFadeHeight)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -600,7 +602,7 @@ struct TodayView: View {
     }
 
     private func transactionList(_ transactions: [Transaction], crossingEntry: Transaction?,
-                                 ground: Color) -> some View {
+                                 ground: Color, bottomMargin: CGFloat) -> some View {
         List {
             ForEach(transactions) { tx in
                 Button {
@@ -624,8 +626,9 @@ struct TodayView: View {
             }
         }
         .listStyle(.plain)
-        // The last row scrolls clear of the add button.
-        .contentMargins(.bottom, Self.addButtonSize + AppSpacing.xl * 2, for: .scrollContent)
+        // The last row scrolls clear of the add button and, on the dial's
+        // surface, out of the fade.
+        .contentMargins(.bottom, bottomMargin, for: .scrollContent)
         .scrollIndicators(.hidden)
         .scrollContentBackground(.hidden)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

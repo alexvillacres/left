@@ -8,6 +8,9 @@ import SwiftUI
 ///
 /// Motion tuning lives in `TodayDialMotion`.
 struct TodayDial<Center: View>: View {
+    /// The displayed day. Moving to another day snaps the wheel instead of
+    /// spinning it through what could be thousands of dollars.
+    let day: Date
     /// What's left today. Turns the wheel when it changes.
     let remaining: Decimal
     /// The day's allowance minus its spending, or nil to hide it.
@@ -32,7 +35,10 @@ struct TodayDial<Center: View>: View {
         }
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
+            // The inner modifier wins, so a day change snaps even though
+            // its balance changed too.
             DialFace(phase: wheelPhase)
+                .animation(nil, value: day)
                 .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: wheelPhase)
                 .accessibilityHidden(true)
         }
@@ -63,6 +69,9 @@ struct TodayDial<Center: View>: View {
                 .contentTransition(.numericText())
                 .animation(reduceMotion ? nil : TodayDialMotion.pill, value: spentToday)
                 .accessibilityLabel("Spent this day, \(spentToday.formatted(.currency(code: "USD")))")
+                // Past this size the pill outgrows the room above the rings;
+                // VoiceOver still reads the full amount.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .transition(.opacity)
         } else {
             Color.clear
@@ -93,13 +102,14 @@ struct TodayDial<Center: View>: View {
                     .rotationEffect(.degrees(angle))
                     .contentTransition(.numericText())
                     .animation(reduceMotion ? nil : TodayDialMotion.wheel, value: dayGain)
+                    // On the number itself, not the full-size reader, so
+                    // VoiceOver's frame never covers the amount below.
+                    .accessibilityLabel(dayGain < 0
+                        ? "\((-dayGain).formatted(.currency(code: "USD"))) over this day's allowance"
+                        : "\(dayGain.formatted(.currency(code: "USD"))) of this day's allowance unspent")
                     .position(x: geometry.size.width / 2 + radius * sin(radians),
                               y: centerY - radius * cos(radians))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(dayGain < 0
-                ? "\((-dayGain).formatted(.currency(code: "USD"))) over this day's allowance"
-                : "\(dayGain.formatted(.currency(code: "USD"))) of this day's allowance unspent")
             .transition(.opacity)
         }
     }
@@ -234,7 +244,7 @@ private struct DialFace: View, Animatable {
 
         var body: some View {
             VStack(spacing: 0) {
-                TodayDial(remaining: remaining, dayGain: 91 - spentToday, spentToday: spentToday) {
+                TodayDial(day: .now, remaining: remaining, dayGain: 91 - spentToday, spentToday: spentToday) {
                     VStack(spacing: AppSpacing.xxs) {
                         HeroMoneyText(amount: remaining, size: 44, weight: .medium,
                                       showsCents: false)

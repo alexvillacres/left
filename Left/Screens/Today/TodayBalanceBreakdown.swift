@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The expanded, inline explanation beneath Today's balance.
+/// How a day's balance adds up: inline under the headline, or inside
+/// `TodayBalanceSheet` when Today shows the dial.
 struct TodayBalanceBreakdown: View {
     let day: BalanceDay
     /// Offered only on today, when something is left to move.
@@ -79,5 +80,54 @@ struct TodayBalanceBreakdown: View {
         .font(.dmSansSupporting())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(amount.formatted(.currency(code: "USD")))")
+    }
+}
+
+/// The breakdown on a short sheet, opened from the dial's amount so the
+/// screen beneath never shifts.
+struct TodayBalanceSheet: View {
+    let day: BalanceDay
+    let isToday: Bool
+    var onSetAside: (() -> Void)? = nil
+    @State private var contentHeight: CGFloat = 360
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var title: String {
+        isToday ? "Today’s balance" : day.date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
+    private var subtitle: String {
+        "\(day.headlineAmount.formatted(.currency(code: "USD"))) \(day.isOver ? "over" : "left")"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                PlanSheetHeader(title: title, subtitle: subtitle)
+                TodayBalanceBreakdown(day: day, onSetAside: onSetAside)
+            }
+            .padding(.horizontal, AppSpacing.xl)
+            .padding(.top, AppSpacing.xl)
+            .padding(.bottom, AppSpacing.lg)
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: TodayBalanceSheetHeight.self, value: proxy.size.height)
+            })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(TodayBalanceSheetHeight.self) { height in
+            if height > 0 { contentHeight = height }
+        }
+        .background(Color.leftSheet.ignoresSafeArea())
+        .presentationBackground(Color.leftSheet)
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+}
+
+private struct TodayBalanceSheetHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
