@@ -44,7 +44,7 @@ struct TodayDial<Center: View>: View {
     // MARK: - Wheel
 
     private var wheelPhase: Double {
-        NSDecimalNumber(decimal: remaining).doubleValue * TodayDialMotion.degreesPerDollar
+        NSDecimalNumber(decimal: remaining).doubleValue
     }
 
     // MARK: - Pill
@@ -109,9 +109,13 @@ struct TodayDial<Center: View>: View {
 
 /// Motion for the dial. Adjust here while working on the animation.
 enum TodayDialMotion {
-    /// How far the wheel turns per dollar of balance change. Gray ticks sit
-    /// `TodayDialMetrics.grayStep` apart, so 0.5 moves one tick per $5.
-    static let degreesPerDollar: Double = 0.5
+    /// How far each ring turns per dollar of balance change; the sign sets
+    /// the direction. Spending lowers the balance, so with these signs the
+    /// gray ring turns left and the orange ring turns right, against each
+    /// other. Gray ticks sit `TodayDialMetrics.grayStep` apart, so 0.5 moves
+    /// one gray tick per $5.
+    static let grayDegreesPerDollar: Double = 0.5
+    static let accentDegreesPerDollar: Double = -0.5
     /// The wheel and tomorrow's number settle together.
     static let wheel: Animation = .spring(response: 0.7, dampingFraction: 0.78)
     static let pill: Animation = .spring(duration: 0.4)
@@ -155,6 +159,7 @@ enum TodayDialMetrics {
 /// The surface, both tick rings and the needle. Animatable so the rings turn
 /// smoothly between balances while the needle and fades stay put.
 private struct DialFace: View, Animatable {
+    /// The balance in dollars; each ring converts it to its own turn.
     var phase: Double
 
     var animatableData: Double {
@@ -184,7 +189,8 @@ private struct DialFace: View, Animatable {
 
             // Gray ring: turns with the balance; skips the slot under the needle.
             let grayStep = TodayDialMetrics.grayStep
-            let grayOffset = phase.truncatingRemainder(dividingBy: grayStep)
+            let grayOffset = (phase * TodayDialMotion.grayDegreesPerDollar)
+                .truncatingRemainder(dividingBy: grayStep)
             var gray = Path()
             var angle = -TodayDialMetrics.graySpan + grayOffset
             while angle <= TodayDialMetrics.graySpan + grayStep {
@@ -198,7 +204,9 @@ private struct DialFace: View, Animatable {
             // Accent ring: turns too, fading toward the edges.
             let accentStep = TodayDialMetrics.accentStep
             let span = TodayDialMetrics.accentSpan
-            var accentAngle = -span - accentStep + phase.truncatingRemainder(dividingBy: accentStep)
+            let accentOffset = (phase * TodayDialMotion.accentDegreesPerDollar)
+                .truncatingRemainder(dividingBy: accentStep)
+            var accentAngle = -span - accentStep + accentOffset
             while accentAngle <= span + accentStep {
                 let t = min(1, abs(accentAngle) / span)
                 let opacity = max(0, 1 - pow(t, 1.6))
