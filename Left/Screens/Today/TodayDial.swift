@@ -78,7 +78,7 @@ struct TodayDial<Center: View>: View {
         if let tomorrow, !dynamicTypeSize.isAccessibilitySize {
             GeometryReader { geometry in
                 let angle = TodayDialMetrics.tomorrowAngle
-                let radius = TodayDialMetrics.radius - TodayDialMetrics.tomorrowInset
+                let radius = TodayDialMetrics.radius + TodayDialMetrics.tomorrowOffset
                 let centerY = TodayDialMetrics.surfaceTop + TodayDialMetrics.radius
                 let radians = angle * .pi / 180
                 // Whole dollars, rounded down, so a growing number stays short
@@ -126,7 +126,7 @@ enum TodayDialMetrics {
     static let surfaceTop: CGFloat = 98
     static let pillTop: CGFloat = 10
     static let pillHeight: CGFloat = 29
-    static let amountInset: CGFloat = 22
+    static let amountInset: CGFloat = 32
 
     // Ring offsets outward from the surface edge.
     static let grayRing: ClosedRange<CGFloat> = 5...19
@@ -139,10 +139,12 @@ enum TodayDialMetrics {
     static let accentSpan: Double = 24
     static let graySpan: Double = 40
 
-    /// Far enough along the curve to clear a four-digit balance.
-    static let tomorrowAngle: Double = 21
-    /// How far inside the surface edge tomorrow's number sits.
-    static let tomorrowInset: CGFloat = 56
+    /// Tomorrow's number rides above the rings on the gray ground, clear of
+    /// however long today's amount grows.
+    static let tomorrowAngle: Double = 16
+    /// How far outside the surface edge tomorrow's number sits, past the
+    /// orange ring.
+    static let tomorrowOffset: CGFloat = 68
     static let tomorrowSize: CGFloat = 17
 
     /// Whole amounts drop the cents, as in the design; others keep them.
