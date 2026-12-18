@@ -85,12 +85,10 @@ struct TodayDial<Center: View>: View {
                 // and never promises a cent more than tomorrow brings.
                 Text(tomorrow, format: .currency(code: "USD")
                     .precision(.fractionLength(0)).rounded(rule: .down))
-                    .font(.dmSans(size: TodayDialMetrics.tomorrowSize, relativeTo: .title2))
+                    .font(.dmSans(size: TodayDialMetrics.tomorrowSize, relativeTo: .body))
                     .tracking(BudgetTypography.tracking(for: TodayDialMetrics.tomorrowSize))
                     .monospacedDigit()
                     .foregroundStyle(Color.leftIconMuted)
-                    // DM Sans ships upright only; slant it like the Paper italic.
-                    .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.2, d: 1, tx: 0, ty: 0))
                     .fixedSize()
                     .rotationEffect(.degrees(angle))
                     .contentTransition(.numericText())
@@ -128,7 +126,7 @@ enum TodayDialMetrics {
     static let surfaceTop: CGFloat = 98
     static let pillTop: CGFloat = 10
     static let pillHeight: CGFloat = 29
-    static let amountInset: CGFloat = 8
+    static let amountInset: CGFloat = 22
 
     // Ring offsets outward from the surface edge.
     static let grayRing: ClosedRange<CGFloat> = 5...19
@@ -144,8 +142,8 @@ enum TodayDialMetrics {
     /// Far enough along the curve to clear a four-digit balance.
     static let tomorrowAngle: Double = 21
     /// How far inside the surface edge tomorrow's number sits.
-    static let tomorrowInset: CGFloat = 40
-    static let tomorrowSize: CGFloat = 22
+    static let tomorrowInset: CGFloat = 56
+    static let tomorrowSize: CGFloat = 17
 
     /// Whole amounts drop the cents, as in the design; others keep them.
     static func currency(for amount: Decimal) -> Decimal.FormatStyle.Currency {
