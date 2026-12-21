@@ -78,7 +78,10 @@ These are amounts protected by the plan, not confirmed bank transfers.
 
 Onboarding introduces the daily number, then guides income, recurring expenses,
 and savings. It requires positive income and positive monthly spendable money;
-savings may be zero. There is currently no skip-setup or demo mode.
+savings may be zero. The recurring step lists common bills (Rent, Utilities,
+WiFi); each one with an amount becomes a monthly recurring expense. A single
+total can be entered instead, and other bills are added later in Plan. There is
+currently no skip-setup or demo mode.
 
 ## Vocabulary
 

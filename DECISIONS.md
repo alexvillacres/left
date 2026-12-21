@@ -962,3 +962,20 @@ rewrite stored values. New code compares months through `calendarMonth` or
 `leftMonth(ofStored:)`, never through `monthStart` directly. Month pickers must
 keep producing the 1st of a month. A store that already holds two plans for one
 month is not merged.
+
+### 046. Setup lists bills instead of asking for one total
+**Date:** 2026-12-21 · **Status:** Active · **Amends:** 033
+**Where:** `Left/Screens/OnboardingExpenseList.swift`,
+`Left/Screens/OnboardingView.swift` — `saveBills()`
+
+The recurring step opens with Rent, Utilities and WiFi, each at $0. Amounts are typed on the setup keypad in whole dollars. The plan bar
+and "spoken for" caption follow the sum. Bills with an amount are saved as
+monthly recurring expenses; the rest are ignored. "Enter a total instead" keeps
+the single lump sum, saved as "Recurring expenses".
+
+**Why:** Alex found one large number confusing. People know their bills better
+than their total, and itemized bills show up in Plan ready to edit.
+
+**Constrains:** Setup does not add or name bills; the subhead points to Plan for
+that. Alex removed the "Add expense" row after trying it. Cadence and end dates
+also stay in Plan. Paper design: "O2 · Recurring · v5 A list".

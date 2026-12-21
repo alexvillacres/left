@@ -11,12 +11,17 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var caretHeight: CGFloat = 50
     @State private var step = 0
-    @State private var amountText = ""
+    @State private var enteredAmount = ""
     @State private var saveError: String?
     @State private var usesPercent = false
     @State private var flatSavings: Decimal = 0
     @State private var percentSavings: Decimal = 20
     @State private var draft: MonthPlan
+    // The recurring step lists bills by default; a single total is the fallback.
+    @State private var bills: [SetupBill]
+    @State private var activeBill: UUID?
+    @State private var usesExpenseTotal: Bool
+    @State private var expenseTotal: Decimal
 
     init(plan: MonthPlan, onComplete: @escaping () -> Void) {
         self.plan = plan
@@ -25,10 +30,24 @@ struct OnboardingView: View {
         // until the user finishes. Existing itemized plans are retained on save.
         let draft = MonthPlan(monthStart: plan.calendarMonth, monthlyIncome: plan.incomeTotal,
                               savingsGoal: plan.savingsAmount, createdAt: plan.createdAt)
-        draft.fixedExpenses = [FixedExpense(name: "Recurring expenses", amount: plan.fixedTotal)]
+        draft.fixedExpenses = [FixedExpense(name: Self.totalExpenseName, amount: plan.fixedTotal)]
         draft.carriedGross = plan.carriedGross
         draft.carriedAllocated = plan.carriedAllocated
         _draft = State(initialValue: draft)
+        // A plan that already holds one expense resumes with it: a named bill
+        // joins the list, and a lump sum opens as a total.
+        let existing = plan.fixedExpenses.first
+        var bills = SetupBill.starters.map { SetupBill(name: $0) }
+        if let existing, existing.name != Self.totalExpenseName {
+            if let index = bills.firstIndex(where: { $0.name == existing.name }) {
+                bills[index].amount = plan.fixedTotal
+            } else {
+                bills.insert(SetupBill(name: existing.name, amount: plan.fixedTotal), at: 0)
+            }
+        }
+        _bills = State(initialValue: bills)
+        _usesExpenseTotal = State(initialValue: existing?.name == Self.totalExpenseName)
+        _expenseTotal = State(initialValue: plan.fixedTotal)
         let percent = plan.savingsGoals.count == 1 ? plan.savingsGoals.first?.percent :
             (plan.savingsGoals.isEmpty ? plan.savingsPercent : nil)
         _usesPercent = State(initialValue: percent != nil)
@@ -37,7 +56,12 @@ struct OnboardingView: View {
         draft.savingsPercent = percent
     }
 
+    private static let totalExpenseName = "Recurring expenses"
+
     private var isTeaching: Bool { step < 3 }
+    private var isListingBills: Bool { step == 4 && !usesExpenseTotal }
+    // The list only needs the keypad while a bill is selected.
+    private var showsKeypad: Bool { isApplying && (!isListingBills || activeBill != nil) }
     private var isApplying: Bool { (3...5).contains(step) }
     // The introduction and setup sit on the neutral screen ground; the
     // illustrations and the plan bar carry the color.
@@ -75,31 +99,42 @@ struct OnboardingView: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 8)
                 }
-                ScrollView {
-                    Group {
-                        if isTeaching {
-                            teaching(minHeight: max(0, geometry.size.height - 84), width: geometry.size.width)
-                        } else if isApplying {
-                            // The keypad is up on every setup step, so short
-                            // screens tighten the gaps rather than scroll.
-                            application(compact: geometry.size.height < 720)
-                        } else {
-                            summary(minHeight: max(0, geometry.size.height - 84))
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        Group {
+                            if isTeaching {
+                                teaching(minHeight: max(0, geometry.size.height - 84), width: geometry.size.width)
+                            } else if isApplying {
+                                // The keypad can be up on every setup step, so
+                                // short screens tighten the gaps rather than scroll.
+                                application(compact: geometry.size.height < 720)
+                            } else {
+                                summary(minHeight: max(0, geometry.size.height - 84))
+                            }
                         }
+                        .padding(.horizontal, 24)
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 24)
-                    .frame(maxWidth: .infinity)
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+                    // When large text overflows a setup step, open on the amount and
+                    // caption; the question scrolls up above them.
+                    // The bill list reads from the top and scrolls to the selected row.
+                    .defaultScrollAnchor(isApplying && !isListingBills ? .bottom : .top)
+                    .id(step)
+                    // Wait for the keypad to take its space, or the row can
+                    // end up behind it at large text sizes.
+                    .task(id: activeBill) {
+                        guard let activeBill else { return }
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { scroll.scrollTo(activeBill) }
+                    }
                 }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
-                // When large text overflows a setup step, open on the amount and
-                // caption; the question scrolls up above them.
-                .defaultScrollAnchor(isApplying ? .bottom : .top)
-                .id(step)
 
-                if isApplying {
-                    NumpadView(onDigit: { enter(amountText + String($0)) },
-                               onBackspace: { enter(String(amountText.dropLast())) },
+                if showsKeypad {
+                    NumpadView(onDigit: { enter(enteredAmount + String($0)) },
+                               onBackspace: { enter(String(enteredAmount.dropLast())) },
                                keyFill: keyFill)
                         // On short screens the keys stay at their standard size
                         // so large text goes to the question and the amount.
@@ -188,8 +223,8 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 Text(title)
-                    .font(.dmSans(size: 28, weight: .medium, relativeTo: .title))
-                    .tracking(-0.84)
+                    .font(.dmSans(size: step == 4 ? 24 : 28, weight: .medium, relativeTo: .title))
+                    .tracking(step == 4 ? -0.72 : -0.84)
                     .foregroundStyle(Color.leftTextPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Text(detail)
@@ -201,7 +236,7 @@ struct OnboardingView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
-            .padding(.top, compact ? 12 : 40)
+            .padding(.top, compact ? 12 : isListingBills ? 24 : 40)
 
             VStack(spacing: 20) {
                 if step == 5 {
@@ -212,10 +247,17 @@ struct OnboardingView: View {
                     .onChange(of: usesPercent) {
                         draft.savingsGoal = flatSavings
                         draft.savingsPercent = usesPercent ? percentSavings : nil
-                        amountText = enteredText(for: amount)
+                        enteredAmount = enteredText(for: amount)
                     }
                 }
-                amountField
+                if !isListingBills {
+                    amountField
+                } else if activeBill == nil {
+                    amountText(caret: false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Monthly recurring expenses")
+                        .accessibilityValue(displayedAmount)
+                }
                 planBar
                 Text(caption.text)
                     .font(.dmSans(size: 13, relativeTo: .footnote))
@@ -225,13 +267,48 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, -8)
                     .contentTransition(.numericText())
+                if isListingBills {
+                    OnboardingExpenseList(bills: bills, activeBill: activeBill, onSelect: selectBill) {
+                        setUsesExpenseTotal(true)
+                    }
+                } else if step == 4 {
+                    OnboardingLinkButton(title: "List them instead") { setUsesExpenseTotal(false) }
+                }
             }
-            .padding(.top, step == 5 ? (compact ? 12 : 28) : (compact ? 16 : 40))
+            .padding(.top, step == 5 ? (compact ? 12 : 28) : isListingBills ? (compact ? 12 : 20) : (compact ? 16 : 40))
         }
-        .padding(.bottom, 24)
+        .padding(.bottom, isListingBills ? 0 : 24)
         .onAppear {
-            amountText = enteredText(for: amount)
+            enteredAmount = enteredText(for: amount)
         }
+        .onChange(of: activeBill) {
+            enteredAmount = enteredText(for: amount)
+        }
+    }
+
+    // Tapping the selected bill again puts the keypad away.
+    private func selectBill(_ id: UUID) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+            activeBill = activeBill == id ? nil : id
+        }
+    }
+
+    private func setUsesExpenseTotal(_ usesTotal: Bool) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+            // The list's sum carries into the total so nothing typed is lost.
+            if usesTotal, billsTotal > 0 { expenseTotal = billsTotal }
+            usesExpenseTotal = usesTotal
+            openFirstBillIfEmpty()
+            draft.fixedExpenses.first?.amount = usesTotal ? expenseTotal : billsTotal
+        }
+        enteredAmount = enteredText(for: amount)
+    }
+
+    private var billsTotal: Decimal { bills.reduce(0) { $0 + $1.amount } }
+
+    // An empty list opens ready to type; a filled one opens as a summary.
+    private func openFirstBillIfEmpty() {
+        activeBill = isListingBills && billsTotal == 0 ? bills.first?.id : nil
     }
 
     // The amount is drawn in the design's type with its own caret and typed on
@@ -244,31 +321,33 @@ struct OnboardingView: View {
     }
 
     private var amountField: some View {
-        ZStack {
-            HStack(spacing: 3) {
-                Text(displayedAmount)
-                    .font(.dmSans(size: 56, weight: .medium, relativeTo: .largeTitle))
-                    .tracking(-1.68)
-                    .monospacedDigit()
-                    .foregroundStyle(amountText.isEmpty ? Color.leftPlaceholder : Color.leftTextPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                OnboardingCaret(height: caretHeight)
-            }
-        }
-        .frame(maxWidth: .infinity)
+        amountText(caret: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(step == 3 ? "Monthly income" : step == 4 ? "Monthly recurring expenses"
                             : usesPercent ? "Savings, percent of income" : "Monthly savings")
         .accessibilityValue(displayedAmount)
     }
 
+    private func amountText(caret: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(displayedAmount)
+                .font(.dmSans(size: 56, weight: .medium, relativeTo: .largeTitle))
+                .tracking(-1.68)
+                .monospacedDigit()
+                .foregroundStyle((caret ? enteredAmount.isEmpty : draft.fixedTotal == 0) ? Color.leftPlaceholder : Color.leftTextPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+            if caret { OnboardingCaret(height: caretHeight) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private var displayedAmount: String {
         if step == 5 && usesPercent {
             return (percentSavings / 100).formatted(.percent.precision(.fractionLength(0)))
         }
-        return amount.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+        return (isListingBills ? billsTotal : amount).formatted(.currency(code: "USD").precision(.fractionLength(0)))
     }
 
     private func enteredText(for value: Decimal) -> String {
@@ -280,7 +359,7 @@ struct OnboardingView: View {
         var cleaned = String(digits.drop { $0 == "0" })
         if cleaned.isEmpty && !digits.isEmpty { cleaned = "0" }
         if step == 5 && usesPercent, let percent = Int(cleaned), percent > 100 { cleaned = "100" }
-        amountText = cleaned
+        enteredAmount = cleaned
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
             setAmount(Decimal(string: cleaned) ?? 0)
         }
@@ -469,7 +548,7 @@ struct OnboardingView: View {
     private var amount: Decimal {
         switch step {
         case 3: draft.incomeTotal
-        case 4: draft.fixedTotal
+        case 4: isListingBills ? bills.first { $0.id == activeBill }?.amount ?? 0 : expenseTotal
         default: usesPercent ? percentSavings : flatSavings
         }
     }
@@ -477,7 +556,14 @@ struct OnboardingView: View {
     private func setAmount(_ value: Decimal) {
         switch step {
         case 3: draft.monthlyIncome = value
-        case 4: draft.fixedExpenses.first?.amount = value
+        case 4:
+            if isListingBills {
+                guard let index = bills.firstIndex(where: { $0.id == activeBill }) else { return }
+                bills[index].amount = value
+            } else {
+                expenseTotal = value
+            }
+            draft.fixedExpenses.first?.amount = isListingBills ? billsTotal : expenseTotal
         default:
             if usesPercent { percentSavings = min(100, value) } else { flatSavings = value }
             draft.savingsGoal = flatSavings
@@ -488,6 +574,7 @@ struct OnboardingView: View {
     private func move(by delta: Int) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
             step += delta
+            openFirstBillIfEmpty()
         }
     }
 
@@ -504,11 +591,13 @@ struct OnboardingView: View {
                     plan.incomeSources.append(IncomeSource(name: "Income", amount: draft.incomeTotal))
                 }
             }
-            if plan.fixedTotal != draft.fixedTotal {
+            if !usesExpenseTotal {
+                saveBills()
+            } else if plan.fixedTotal != draft.fixedTotal {
                 if let expense = plan.fixedExpenses.first {
                     expense.amount = draft.fixedTotal * expense.effectiveCadence.divisorToMonthly
                 } else if draft.fixedTotal > 0 {
-                    plan.fixedExpenses.append(FixedExpense(name: "Recurring expenses", amount: draft.fixedTotal))
+                    plan.fixedExpenses.append(FixedExpense(name: Self.totalExpenseName, amount: draft.fixedTotal))
                 }
             }
             if plan.savingsAmount != draft.savingsAmount || plan.savingsGoals.first?.percent != draft.savingsPercent {
@@ -529,6 +618,26 @@ struct OnboardingView: View {
         }
     }
 
+    // Each bill with an amount becomes a recurring expense. An expense already
+    // in the plan is matched by name so it is updated rather than duplicated.
+    private func saveBills() {
+        var unmatched = plan.fixedExpenses
+        for bill in bills where bill.amount > 0 {
+            if let index = unmatched.firstIndex(where: { $0.name == bill.name }) {
+                let expense = unmatched.remove(at: index)
+                if expense.monthlyAmount != bill.amount {
+                    expense.amount = bill.amount * expense.effectiveCadence.divisorToMonthly
+                }
+            } else {
+                plan.fixedExpenses.append(FixedExpense(name: bill.name, amount: bill.amount))
+            }
+        }
+        for expense in unmatched {
+            plan.fixedExpenses.removeAll { $0.persistentModelID == expense.persistentModelID }
+            modelContext.delete(expense)
+        }
+    }
+
     private var title: String {
         switch step {
         case 0: "Know what you can spend today"
@@ -545,7 +654,7 @@ struct OnboardingView: View {
         case 1: "Bills in your plan are already covered. You only log everyday purchases."
         case 2: "Whatever you don’t spend carries forward. Larger days use what you’ve built up, and Left adjusts automatically."
         case 3: "Take-home pay you expect this month. You can split it into sources later."
-        case 4: "Rent, utilities, insurance. A rough total is fine. You can itemize it in Plan."
+        case 4: usesExpenseTotal ? "A rough total is fine for now." : "You can edit and add more later in Plan."
         default: "A flat amount, or a share of income so it eases off in a lighter month."
         }
     }
@@ -569,15 +678,16 @@ private struct OnboardingArtworkContrast: ViewModifier {
 
 // The amount's caret, a 3pt bar that blinks like the system's. It holds steady
 // with Reduce Motion.
-private struct OnboardingCaret: View {
+struct OnboardingCaret: View {
     let height: CGFloat
+    var width: CGFloat = 3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDimmed = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: 2)
             .fill(Color.leftTextPrimary)
-            .frame(width: 3, height: height)
+            .frame(width: width, height: height)
             .opacity(isDimmed ? 0 : 1)
             .accessibilityHidden(true)
             .onAppear {
