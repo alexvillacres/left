@@ -44,26 +44,18 @@ struct TodayBalanceBreakdown: View {
         .background(isCard ? Color.leftNeutralFill.opacity(0.5) : .clear, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    // Moves money out of what's left without logging it as spending.
+    // Moves money out of what's left without logging it as spending. A
+    // quiet text row in the steps' own type and gray, with no fill or icon,
+    // so it reads as one more thing the card offers, not a call to action.
     private func setAsideButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: AppSpacing.xs) {
-                AppIcon(asset: "IconSavings", size: 16)
-                    .accessibilityHidden(true)
-                Text("Set aside")
-            }
-            .font(.dmSans(.subheadline, weight: .medium))
-            .foregroundStyle(Color.leftTextPrimary)
-            .padding(.horizontal, AppSpacing.md)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            // The card is already a neutral fill; the surface color keeps
-            // the action distinct from it in both appearances.
-            .background(Color.leftSurface, in: Capsule())
-            .overlay { Capsule().strokeBorder(Color.leftBorder, lineWidth: 1) }
-            .contentShape(Capsule())
+            Text("Set some aside")
+                .font(.dmSansSupporting())
+                .foregroundStyle(Color.leftTextSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.top, AppSpacing.xs)
         .accessibilityHint("Moves money out of what’s left for savings or a larger purchase, without counting it as spending")
     }
 
