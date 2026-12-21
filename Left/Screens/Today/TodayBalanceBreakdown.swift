@@ -23,17 +23,23 @@ struct TodayBalanceBreakdown: View {
                 step(isToday ? "Set aside today" : "Set aside that day", amount: -day.displayedSetAside)
             }
             Rectangle().fill(Color.leftDivider).frame(height: 1)
-            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                if day.isOver {
-                    Circle().fill(Color.leftFeedbackNegative)
-                        .frame(width: 6, height: 6)
-                        .accessibilityHidden(true)
+            // The steps add up to this, so the equation reads top to bottom.
+            step("Balance", amount: day.displayedRemaining)
+            // The modal's subtitle already says where the number comes from;
+            // below zero, name what took the balance past it.
+            if day.isOver || isCard {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    if day.isOver {
+                        Circle().fill(Color.leftFeedbackNegative)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                    }
+                    Text(day.explanation)
+                        .font(.dmSans(.footnote))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(day.explanation)
-                    .font(.dmSans(.footnote))
-                    .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             if let onSetAside {
                 setAsideButton(onSetAside)
@@ -99,7 +105,7 @@ struct TodayBalanceModal: View {
     }
 
     private var subtitle: String {
-        "\(day.headlineAmount.formatted(.currency(code: "USD"))) \(day.isOver ? "over" : "left")"
+        "From your plan and what you’ve logged."
     }
 
     var body: some View {
