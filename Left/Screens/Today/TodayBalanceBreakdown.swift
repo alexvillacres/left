@@ -90,8 +90,9 @@ struct TodayBalanceBreakdown: View {
 /// card's color, never a shadow. Tapping the dimmed area,
 /// the close button, or Escape closes it.
 ///
-/// "Set some aside" cross-fades the same card into set-aside entry: the
-/// scrim stays, the card's height animates, and the keypad comes up with it.
+/// "Set some aside" swaps the card for set-aside entry in sequence: the
+/// scrim stays, the balance card fades out, then the set-aside card fades in
+/// at its full size. Nothing morphs, so nothing can stutter.
 /// There is no confirm step; the button names the amount, saving closes the
 /// modal, and Today offers Undo.
 struct TodayBalanceModal: View {
@@ -108,6 +109,8 @@ struct TodayBalanceModal: View {
 
     @State private var isShown = false
     @State private var mode = Mode.breakdown
+    /// Off between the two halves of a swap, while the card changes.
+    @State private var isCardVisible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
@@ -129,7 +132,7 @@ struct TodayBalanceModal: View {
             card
                 .padding(.horizontal, AppSpacing.lg)
                 .padding(.vertical, AppSpacing.md)
-                .opacity(isShown ? 1 : 0)
+                .opacity(isShown && isCardVisible ? 1 : 0)
         }
         .presentationBackground(.clear)
         .onAppear {
@@ -160,14 +163,12 @@ struct TodayBalanceModal: View {
             switch mode {
             case .breakdown:
                 breakdownContent
-                    .transition(.opacity)
             case .setAside:
                 if let setAsideLimit {
                     TodayBalanceSetAside(limit: setAsideLimit,
                                          balance: day.displayedRemaining,
                                          onSave: save,
                                          onCancel: { show(.breakdown) })
-                        .transition(.opacity)
                 }
             }
         }
@@ -196,11 +197,22 @@ struct TodayBalanceModal: View {
         }
     }
 
+    // Out over 0.15 s easing out, then the new card in over 0.2 s easing in,
+    // starting as the first finishes. The card changes while hidden, so its
+    // height never animates.
     private func show(_ next: Mode) {
-        withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.3)) {
-            mode = next
+        guard mode != next, isCardVisible else { return }
+        withAnimation(.easeOut(duration: reduceMotion ? 0.1 : 0.15)) {
+            isCardVisible = false
+        } completion: {
+            var swap = Transaction()
+            swap.disablesAnimations = true
+            withTransaction(swap) { mode = next }
+            withAnimation(.easeIn(duration: reduceMotion ? 0.1 : 0.2)) {
+                isCardVisible = true
+            }
+            AccessibilityNotification.ScreenChanged().post()
         }
-        AccessibilityNotification.ScreenChanged().post()
     }
 
     private func save(_ amount: Decimal, name: String) {

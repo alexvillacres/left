@@ -1034,11 +1034,12 @@ check `leavesNoSpending` before saving.
 `TodayBalanceSetAside`; `TodayView.saveSetAside`; `UndoBar.swift` — `DeletedSpending(added:)`,
 `DeleteSpendingAction.offerUndoForNewSetAside`
 
-"Set some aside" on the balance card cross-fades the same card into set-aside entry
-(Paper "Set aside · v2"): the scrim stays, the card's height animates, and the keypad
-comes up with it. The amount and "What's it for?" sit on the white card, with a live
+"Set some aside" on the balance card swaps it for set-aside entry (Paper "Set aside · v2")
+in sequence: the scrim stays, the balance card fades out (0.15 s, ease out), then the
+set-aside card fades in at its full size (0.2 s, ease in). "Not now" runs the same in
+reverse. A cross-fade with an animated height looked janky, so nothing morphs. The amount and "What's it for?" sit on the white card, with a live
 line under the amount ("You'll still have $X."). The primary button reads "Set aside $X"
-and saves at once; "Not now" (secondary button, ink label) fades back to the breakdown.
+and saves at once; "Not now" is the secondary button with an ink label.
 Saving fades the overlay away and Today shows the new number with an Undo bar
 ("Set aside $X"), which removes the set-aside.
 
