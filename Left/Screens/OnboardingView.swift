@@ -23,7 +23,7 @@ struct OnboardingView: View {
         self.onComplete = onComplete
         // A detached draft uses the same calculations without changing the store
         // until the user finishes. Existing itemized plans are retained on save.
-        let draft = MonthPlan(monthStart: plan.monthStart, monthlyIncome: plan.incomeTotal,
+        let draft = MonthPlan(monthStart: plan.calendarMonth, monthlyIncome: plan.incomeTotal,
                               savingsGoal: plan.savingsAmount, createdAt: plan.createdAt)
         draft.fixedExpenses = [FixedExpense(name: "Recurring expenses", amount: plan.fixedTotal)]
         draft.carriedGross = plan.carriedGross
@@ -63,8 +63,8 @@ struct OnboardingView: View {
 
     private var hasItemizedPlan: Bool {
         plan.incomeSources.count > 1 || plan.fixedExpenses.count > 1 || plan.savingsGoals.count > 1
-            || plan.incomeSources.contains { !$0.covers(month: plan.monthStart) }
-            || plan.fixedExpenses.contains { !$0.covers(month: plan.monthStart) }
+            || plan.incomeSources.contains { !$0.covers(month: plan.calendarMonth) }
+            || plan.fixedExpenses.contains { !$0.covers(month: plan.calendarMonth) }
     }
 
     private var flow: some View {
@@ -131,7 +131,7 @@ struct OnboardingView: View {
         let artHeight = min(480, width * 480 / 390, minHeight * share)
         return VStack(spacing: 0) {
             ZStack {
-                Image(onboardingArtwork + "Color")
+                Image(onboardingArtwork + "Colored")
                     .resizable()
                     .scaledToFit()
                 Image(onboardingArtwork)
@@ -369,10 +369,10 @@ struct OnboardingView: View {
         HeroMoneyText(amount: draft.remainingToday(on: .now, spentAsOf: plan.spent()), size: 64)
     }
     private var firstActiveDate: Date {
-        Calendar.current.date(byAdding: .day, value: draft.firstActiveDay - 1, to: draft.monthStart)!
+        Calendar.current.date(byAdding: .day, value: draft.firstActiveDay - 1, to: draft.calendarMonth)!
     }
     private var monthEndDate: Date {
-        Calendar.current.date(byAdding: .day, value: draft.daysInMonth() - 1, to: draft.monthStart)!
+        Calendar.current.date(byAdding: .day, value: draft.daysInMonth() - 1, to: draft.calendarMonth)!
     }
     private var summarySuffix: some View {
         Text("left today").font(.dmSans(size: 20, weight: .medium)).foregroundStyle(.secondary)

@@ -277,7 +277,7 @@ enum LeftDataTransfer {
 
     // RFC 4180: quote a field that holds a comma, quote or line break, and
     // double any quotes inside it.
-    static func csvField(_ value: String) -> String {
+    nonisolated static func csvField(_ value: String) -> String {
         guard value.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else {
             return value
         }
