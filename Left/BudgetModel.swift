@@ -760,14 +760,15 @@ extension MonthPlan {
                           crossingEntry: crossing, beforeCrossing: beforeCrossing)
     }
 
+    // Only today, and only when tomorrow is in this month: the one calm fact
+    // that going over is recoverable. A past day or a month's last day gets
+    // no caption (DECISIONS 047).
     func deficitCaption(for day: BalanceDay, calendar: Calendar = .current,
-                        today: Date = .now) -> String {
-        guard calendar.isDate(day.date, inSameDayAs: today) else {
-            return "This came out of the days that followed."
-        }
-        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day.date) else { return "" }
-        guard calendar.isDate(tomorrow, equalTo: calendarMonth, toGranularity: .month) else {
-            return "This comes out of \(tomorrow.formatted(.dateTime.month(.wide)))."
+                        today: Date = .now) -> String? {
+        guard calendar.isDate(day.date, inSameDayAs: today),
+              let tomorrow = calendar.date(byAdding: .day, value: 1, to: day.date),
+              calendar.isDate(tomorrow, equalTo: calendarMonth, toGranularity: .month) else {
+            return nil
         }
         let balance = (day.remaining + dailyRate).rounded(scale: 2, mode: .bankers)
         let amount = abs(balance).formatted(.currency(code: "USD"))

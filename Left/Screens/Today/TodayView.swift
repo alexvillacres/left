@@ -315,12 +315,14 @@ struct TodayView: View {
                             .fixedSize(horizontal: false, vertical: true)
 
                         if overspent, let plan, let snapshot {
-                            Text(overspentCaption(plan: plan, snapshot: snapshot))
-                                .font(.dmSansSupporting(weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .transition(.opacity)
+                            if let caption = overspentCaption(plan: plan, snapshot: snapshot) {
+                                Text(caption)
+                                    .font(.dmSansSupporting(weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
+                            }
                         } else if showsBreakdownHint(plan: plan, snapshot: snapshot) {
                             // Decorative: VoiceOver already hears the button's hint.
                             Text("Tap to see how it adds up")
@@ -385,13 +387,15 @@ struct TodayView: View {
                     dialAmount(snapshot: snapshot)
 
                     if overspent {
-                        Text(overspentCaption(plan: plan, snapshot: snapshot))
-                            .font(.dmSansSupporting(weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, AppSpacing.xxs)
-                            .transition(.opacity)
+                        if let caption = overspentCaption(plan: plan, snapshot: snapshot) {
+                            Text(caption)
+                                .font(.dmSansSupporting(weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, AppSpacing.xxs)
+                                .transition(.opacity)
+                        }
                     } else if showsBreakdownHint(plan: plan, snapshot: snapshot) {
                         Text("Tap to see how it adds up")
                             .font(.dmSansSupporting())
@@ -455,7 +459,7 @@ struct TodayView: View {
         snapshot?.isOver ?? false
     }
 
-    private func overspentCaption(plan: MonthPlan, snapshot: DaySnapshot) -> String {
+    private func overspentCaption(plan: MonthPlan, snapshot: DaySnapshot) -> String? {
         plan.deficitCaption(for: snapshot)
     }
 

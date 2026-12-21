@@ -996,3 +996,16 @@ Swiss-leaning visual system.
 
 **Constrains:** Remove shadows rather than soften them. If a layer doesn't
 separate without one, change its color.
+
+### 047. The over caption is only about tomorrow
+**Date:** 2026-12-21 · **Status:** Active · **Amends:** 037
+**Where:** `Left/BudgetModel.swift` — `deficitCaption`; `Left/Screens/Today/TodayView.swift`
+
+When the balance is over, the line under it says "Tomorrow starts at $X." (or
+"$X over"), and only on today when tomorrow is in the same month. Past days and
+a month's last day show no caption. The breakdown still names the entry that
+crossed zero.
+
+**Why:** The tomorrow line is the one calm fact that going over is recoverable.
+"This came out of the days that followed." on past days and "This comes out of
+January." on the last day added words without telling anyone what to expect.
