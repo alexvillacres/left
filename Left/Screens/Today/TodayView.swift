@@ -8,7 +8,6 @@ struct TodayView: View {
     @State private var isSettingAside = false
     @State private var isShowingBalance = false
     // Set aside opens full screen once the balance modal has gone.
-    @State private var opensSetAsideAfterModal = false
     // The one-time hint under the balance retires the first time the
     // breakdown is opened, and never returns.
     @AppStorage("hasOpenedBalanceBreakdown") private var hasOpenedBalanceBreakdown = false
@@ -140,16 +139,11 @@ struct TodayView: View {
         // screen, tab bar included, so nothing beneath shifts. The cover's
         // own slide is turned off; the modal fades and scales itself.
         .fullScreenCover(isPresented: Binding(get: { showsDial && isShowingBalance },
-                                              set: { isShowingBalance = $0 }),
-                         onDismiss: {
-                             if opensSetAsideAfterModal {
-                                 opensSetAsideAfterModal = false
-                                 isSettingAside = true
-                             }
-                         }) {
+                                              set: { isShowingBalance = $0 })) {
             if let snapshot {
                 TodayBalanceModal(day: snapshot, isToday: isToday,
-                                  onSetAside: canSetAside ? { opensSetAsideAfterModal = true } : nil,
+                                  setAsideLimit: canSetAside ? plan?.setAsideLimit(on: .now) : nil,
+                                  onSaveSetAside: saveSetAside,
                                   onClose: { Self.withoutCoverAnimation { isShowingBalance = false } })
             }
         }
@@ -465,6 +459,15 @@ struct TodayView: View {
 
     private func balanceBreakdown(_ snapshot: DaySnapshot) -> some View {
         TodayBalanceBreakdown(day: snapshot, onSetAside: canSetAside ? { isSettingAside = true } : nil)
+    }
+
+    // Saved from the balance card with no confirm step, so Today offers
+    // Undo instead.
+    private func saveSetAside(_ amount: Decimal, name: String) {
+        guard let plan else { return }
+        let entry = SavingsAllocation(name: name, amount: amount, date: .now)
+        plan.savingsAllocations.append(entry)
+        deleteSpending.offerUndoForNewSetAside(entry)
     }
 
     // Setting aside happens now, so it is offered only on today and only

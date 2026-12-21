@@ -89,15 +89,25 @@ struct TodayBalanceBreakdown: View {
 /// slide; it fades itself in and out. Depth comes from the scrim and the
 /// card's color, never a shadow. Tapping the dimmed area,
 /// the close button, or Escape closes it.
+///
+/// "Set some aside" cross-fades the same card into set-aside entry: the
+/// scrim stays, the card's height animates, and the keypad comes up with it.
+/// There is no confirm step; the button names the amount, saving closes the
+/// modal, and Today offers Undo.
 struct TodayBalanceModal: View {
     let day: BalanceDay
     let isToday: Bool
-    /// Marks that Set aside should open once the modal has gone.
-    var onSetAside: (() -> Void)? = nil
+    /// How much can be set aside now; nil when Set aside isn't offered.
+    var setAsideLimit: Decimal? = nil
+    /// Saves a set-aside of the amount with the name; the caller offers Undo.
+    var onSaveSetAside: (Decimal, String) -> Void = { _, _ in }
     /// Removes the cover; called after the modal has animated out.
     let onClose: () -> Void
 
+    private enum Mode { case breakdown, setAside }
+
     @State private var isShown = false
+    @State private var mode = Mode.breakdown
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
@@ -118,44 +128,85 @@ struct TodayBalanceModal: View {
 
             card
                 .padding(.horizontal, AppSpacing.lg)
+                .padding(.vertical, AppSpacing.md)
                 .opacity(isShown ? 1 : 0)
         }
         .presentationBackground(.clear)
         .onAppear {
+            HapticFeedback.prepareLight()
             withAnimation(.easeOut(duration: reduceMotion ? 0.15 : 0.25)) {
                 isShown = true
             }
         }
     }
 
+    // Sized to its content; scrolls only when that is taller than the
+    // screen, as with large text or the keypad on a small phone.
     private var card: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                HStack(alignment: .top) {
-                    PlanSheetHeader(title: title, subtitle: subtitle)
-                    Spacer(minLength: AppSpacing.sm)
-                    Button(action: close) {
-                        AppIcon(asset: "IconClose", size: 16)
-                            .foregroundStyle(Color.leftTextSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, -AppSpacing.sm)
-                    .padding(.trailing, -AppSpacing.sm)
-                    .accessibilityLabel("Close")
-                }
-                TodayBalanceBreakdown(day: day, onSetAside: onSetAside.map { mark in
-                    { mark(); close() }
-                }, isCard: false)
-            }
-            .padding(AppSpacing.xl)
+        ViewThatFits(in: .vertical) {
+            cardContent
+            ScrollView { cardContent }
+                .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .fixedSize(horizontal: false, vertical: true)
         .background(Color.leftSurface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { close() }
+        .accessibilityAction(.escape) {
+            if mode == .setAside { show(.breakdown) } else { close() }
+        }
+    }
+
+    private var cardContent: some View {
+        ZStack(alignment: .top) {
+            switch mode {
+            case .breakdown:
+                breakdownContent
+                    .transition(.opacity)
+            case .setAside:
+                if let setAsideLimit {
+                    TodayBalanceSetAside(limit: setAsideLimit,
+                                         balance: day.displayedRemaining,
+                                         onSave: save,
+                                         onCancel: { show(.breakdown) })
+                        .transition(.opacity)
+                }
+            }
+        }
+        .padding(AppSpacing.xl)
+    }
+
+    private var breakdownContent: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            HStack(alignment: .top) {
+                PlanSheetHeader(title: title, subtitle: subtitle)
+                Spacer(minLength: AppSpacing.sm)
+                Button(action: close) {
+                    AppIcon(asset: "IconClose", size: 16)
+                        .foregroundStyle(Color.leftTextSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, -AppSpacing.sm)
+                .padding(.trailing, -AppSpacing.sm)
+                .accessibilityLabel("Close")
+            }
+            TodayBalanceBreakdown(day: day,
+                                  onSetAside: setAsideLimit.map { _ -> () -> Void in { show(.setAside) } },
+                                  isCard: false)
+        }
+    }
+
+    private func show(_ next: Mode) {
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.3)) {
+            mode = next
+        }
+        AccessibilityNotification.ScreenChanged().post()
+    }
+
+    private func save(_ amount: Decimal, name: String) {
+        onSaveSetAside(amount, name)
+        HapticFeedback.lightImpact()
+        close()
     }
 
     private func close() {
@@ -165,5 +216,118 @@ struct TodayBalanceModal: View {
         } completion: {
             onClose()
         }
+    }
+}
+
+/// Set-aside entry inside the balance card: the amount, typed cents-first,
+/// a live line saying what stays in the balance, what it's for, and a
+/// button that names the amount and saves at once.
+private struct TodayBalanceSetAside: View {
+    let limit: Decimal
+    let balance: Decimal
+    let onSave: (Decimal, String) -> Void
+    let onCancel: () -> Void
+
+    // Cents-first entry: raw digit string, so typing 6 5 0 → $6.50.
+    @State private var digits = ""
+    @State private var name = ""
+    @FocusState private var isNameFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var amount: Decimal { Decimal(UInt64(digits) ?? 0) / 100 }
+    private var isOverLimit: Bool { amount > limit }
+    private var canSave: Bool { amount > 0 && !isOverLimit }
+
+    private func usd(_ value: Decimal) -> String {
+        value.formatted(.currency(code: "USD"))
+    }
+
+    var body: some View {
+        VStack(spacing: AppSpacing.lg) {
+            PlanSheetHeader(title: "Set aside", subtitle: "Move some of what’s left for savings or a larger purchase.")
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(spacing: AppSpacing.sm) {
+                HeroMoneyText(amount: amount, size: 48)
+                    .foregroundStyle(digits.isEmpty ? Color.leftTextSecondary : Color.leftTextPrimary)
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .spring(duration: 0.2), value: amount)
+                    .accessibilityLabel("Amount, \(usd(amount))")
+
+                liveLine
+            }
+
+            TextField("What’s it for?", text: $name)
+                .font(.dmSans(.body))
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.sentences)
+                .submitLabel(.done)
+                .focused($isNameFocused)
+                .padding(.horizontal, AppSpacing.md)
+                .frame(minHeight: 52)
+                .background(Color.leftNeutralFill, in: RoundedRectangle(cornerRadius: 14))
+
+            VStack(spacing: AppSpacing.sm) {
+                NumpadView(onDigit: appendDigit, onBackspace: backspace, keyFill: keyFill)
+                    .allowsHitTesting(!isNameFocused)
+                    .accessibilityHidden(isNameFocused)
+
+                Button {
+                    guard canSave else { return }
+                    onSave(amount, name.trimmingCharacters(in: .whitespacesAndNewlines))
+                } label: {
+                    Text(amount > 0 ? "Set aside \(usd(amount))" : "Set aside")
+                        .font(.dmSans(size: 16, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.leftTextOnAccent)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.leftAccent, in: RoundedRectangle(cornerRadius: 14))
+                        .opacity(canSave ? 1 : 0.35)
+                }
+                .buttonStyle(OpaqueButtonStyle())
+                .disabled(!canSave)
+                .accessibilityHint(canSave ? "" : (isOverLimit ? "Amount is more than is left" : "Enter an amount first"))
+
+                Button(action: onCancel) {
+                    Text("Not now")
+                        .font(.dmSans(size: 16, weight: .medium))
+                        .foregroundStyle(Color.leftAccent)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Color.leftNeutralFill, in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(OpaqueButtonStyle())
+                .accessibilityHint("Back to today’s balance")
+            }
+        }
+    }
+
+    // Updates as digits are typed; turns to the negative color only when the
+    // amount is more than can move.
+    private var liveLine: some View {
+        Text(isOverLimit
+             ? "Only \(usd(limit)) is left to set aside."
+             : "Not counted as spending. You’ll still have \(usd(max(balance - amount, 0))).")
+            .font(.dmSansSupporting())
+            .foregroundStyle(isOverLimit ? Color.leftFeedbackNegative : Color.leftTextSecondary)
+            .multilineTextAlignment(.center)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // Ink at a low opacity, matching the setup keypad on a light ground.
+    private var keyFill: Color {
+        Color.leftTextPrimary.opacity(colorScheme == .dark ? 0.12 : 0.06)
+    }
+
+    private func appendDigit(_ n: Int) {
+        guard !(digits.isEmpty && n == 0) else { return } // no leading zeros
+        guard digits.count < 7 else { return }            // cap at $99,999.99
+        digits.append(String(n))
+    }
+
+    private func backspace() {
+        guard !digits.isEmpty else { return }
+        digits.removeLast()
     }
 }

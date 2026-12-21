@@ -215,7 +215,8 @@ struct AppRoot: View {
             .clipped()
             .overlay(alignment: .bottom) { undoBar }
             .environment(\.deleteSpending, DeleteSpendingAction(perform: deleteSpending,
-                                                                performSetAside: deleteSetAside))
+                                                                performSetAside: deleteSetAside,
+                                                                offerUndoForNewSetAside: offerUndo(forNew:)))
 
             AppTabBar(selection: Binding(
                 get: { selectedTab },
@@ -288,6 +289,16 @@ struct AppRoot: View {
         }
         AccessibilityNotification.Announcement(
             "Deleted \(deleted.title), \(deleted.amount.formatted(.currency(code: "USD"))). Undo available."
+        ).post()
+    }
+
+    private func offerUndo(forNew setAside: SavingsAllocation) {
+        let added = DeletedSpending(added: setAside)
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.35)) {
+            deletedSpending = added
+        }
+        AccessibilityNotification.Announcement(
+            "Set aside \(added.amount.formatted(.currency(code: "USD"))). Undo available."
         ).post()
     }
 

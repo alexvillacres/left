@@ -1,8 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// A deleted spending entry or set-aside, copied before deletion so Undo can
-/// put it back with the same identity, date, and catch-up range.
+/// A change Undo can reverse: a deleted spending entry or set-aside, copied
+/// before deletion so Undo can put it back with the same identity, date, and
+/// catch-up range, or a set-aside just made, which Undo removes.
 struct DeletedSpending: Identifiable, Equatable {
     let id = UUID()
     let title: String
@@ -16,6 +17,14 @@ struct DeletedSpending: Identifiable, Equatable {
         case spending(category: Category, note: String?, isCatchUp: Bool,
                       catchUpStartDate: Date?, catchUpEndDate: Date?)
         case setAside(name: String, confirmedAt: Date?)
+        case addedSetAside(SavingsAllocation)
+    }
+
+    /// The bar's first line: what happened, with the amount.
+    var headline: String {
+        let amount = amount.formatted(.currency(code: "USD"))
+        if case .addedSetAside = kind { return "Set aside \(amount)" }
+        return "Deleted \(amount)"
     }
 
     init(_ transaction: Transaction) {
@@ -40,7 +49,22 @@ struct DeletedSpending: Identifiable, Equatable {
         plan = setAside.plan
     }
 
+    /// A set-aside that was just made; Undo takes it back out.
+    init(added setAside: SavingsAllocation) {
+        title = setAside.displayTitle
+        amount = setAside.amount
+        stableID = setAside.id
+        date = setAside.date
+        kind = .addedSetAside(setAside)
+        plan = setAside.plan
+    }
+
+    /// Reverses the change: restores a deletion, or removes a new set-aside.
     func restore() {
+        if case let .addedSetAside(setAside) = kind {
+            setAside.modelContext?.delete(setAside)
+            return
+        }
         guard let plan else { return }
         switch kind {
         case let .spending(category, note, isCatchUp, catchUpStartDate, catchUpEndDate):
@@ -58,6 +82,8 @@ struct DeletedSpending: Identifiable, Equatable {
                                                              date: date,
                                                              confirmedAt: confirmedAt,
                                                              id: stableID))
+        case .addedSetAside:
+            break
         }
     }
 
@@ -69,6 +95,8 @@ struct DeletedSpending: Identifiable, Equatable {
 struct DeleteSpendingAction {
     var perform: (Transaction) -> Void = { $0.modelContext?.delete($0) }
     var performSetAside: (SavingsAllocation) -> Void = { $0.modelContext?.delete($0) }
+    /// Offers Undo for a set-aside that was just saved.
+    var offerUndoForNewSetAside: (SavingsAllocation) -> Void = { _ in }
 
     func callAsFunction(_ transaction: Transaction) {
         perform(transaction)
@@ -100,7 +128,7 @@ struct UndoBar: View {
     var body: some View {
         HStack(spacing: AppSpacing.md) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Deleted \(deleted.amount.formatted(.currency(code: "USD")))")
+                Text(deleted.headline)
                     .font(.dmSans(size: 16, weight: .medium, relativeTo: .callout))
                     .monospacedDigit()
                 Text(deleted.title)
@@ -119,7 +147,7 @@ struct UndoBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Undo delete")
+            .accessibilityLabel("Undo")
         }
         .foregroundStyle(Color.leftTextOnAccent)
         .padding(.leading, AppSpacing.lg)

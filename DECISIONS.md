@@ -1027,3 +1027,23 @@ simply doesn't let a plan get there.
 
 **Constrains:** Don't design states for negative spendable. New plan editors
 check `leavesNoSpending` before saving.
+
+### 049. Set aside from the balance card, no confirm step
+**Date:** 2026-12-21 · **Status:** Active
+**Where:** `Left/Screens/Today/TodayBalanceBreakdown.swift` — `TodayBalanceModal`,
+`TodayBalanceSetAside`; `TodayView.saveSetAside`; `UndoBar.swift` — `DeletedSpending(added:)`,
+`DeleteSpendingAction.offerUndoForNewSetAside`
+
+"Set some aside" on the balance card cross-fades the same card into set-aside entry
+(Paper "Set aside · v2"): the scrim stays, the card's height animates, and the keypad
+comes up with it. The amount and "What's it for?" sit on the white card, with a live
+line under the amount ("You'll still have $X."). The primary button reads "Set aside $X"
+and saves at once; "Not now" (secondary button, ink label) fades back to the breakdown.
+Saving fades the overlay away and Today shows the new number with an Undo bar
+("Set aside $X"), which removes the set-aside.
+
+**Why:** A full-screen sheet and a confirm step were too heavy for moving money that
+never leaves the app. Naming the amount on the button plus Undo is enough safety.
+
+**Constrains:** New set-asides from Today go through the card. `SetAsideView` stays for
+editing a set-aside from Activity and for Today without the dial.
