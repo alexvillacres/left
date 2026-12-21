@@ -55,8 +55,20 @@ struct TodayDial<Center: View>: View {
 
     // MARK: - Pill
 
-    @ViewBuilder
+    private var showsPill: Bool { (spentToday ?? 0) > 0 }
+
+    // The pill fades in with the first entry and out when the last one is
+    // deleted. The fade is keyed on showing, not the amount, so it runs even
+    // though the amount and the branch change in the same update.
     private var pill: some View {
+        ZStack {
+            pillContent
+        }
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.3), value: showsPill)
+    }
+
+    @ViewBuilder
+    private var pillContent: some View {
         if let spentToday, spentToday > 0 {
             Text(-spentToday, format: TodayDialMetrics.currency(for: spentToday))
                 .font(.dmSans(size: 17, relativeTo: .body))
