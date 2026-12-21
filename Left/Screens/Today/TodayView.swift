@@ -29,10 +29,17 @@ struct TodayView: View {
     private static let listFadeHeight: CGFloat = 140
 
     /// Presents or removes a full-screen cover without the system slide.
+    /// SwiftUI's flag alone still lets UIKit slide the cover up, so UIKit
+    /// animation is paused around the change and resumed once the cover is
+    /// presented or removed. The modal fades itself in SwiftUI.
     static func withoutCoverAnimation(_ change: () -> Void) {
+        UIView.setAnimationsEnabled(false)
         var transaction = SwiftUI.Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            UIView.setAnimationsEnabled(true)
+        }
     }
     // HeroMoneyText's font already scales with Dynamic Type.
     private let heroSize: CGFloat = 44
@@ -364,7 +371,9 @@ struct TodayView: View {
                 .foregroundStyle(Color.leftTextPrimary, Color.leftTextSecondary, Color.leftTextSecondary)
                 .environment(\.periodPillFill, Color.leftNeutralFill)
 
-            TodayDial(day: snapshot.date,
+            // The day, not the moment: snapshot.date is now, which changes on
+            // every render and would make the dial snap instead of turn.
+            TodayDial(day: Calendar.current.startOfDay(for: snapshot.date),
                       remaining: snapshot.displayedRemaining,
                       dayGain: snapshot.allowanceLeft,
                       spentToday: snapshot.displayedSpent) {
