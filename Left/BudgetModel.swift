@@ -626,6 +626,12 @@ extension MonthPlan {
         return min(max(calendar.component(.day, from: effectiveCreatedAt), 1), days)
     }
 
+    // The first day the plan earns an allowance. Days before it are not part
+    // of the budget, so Today and Activity don't let anyone reach them.
+    var firstActiveDate: Date {
+        Calendar.current.date(byAdding: .day, value: firstActiveDay - 1, to: calendarMonth)!
+    }
+
     func earnedDays(through date: Date, calendar: Calendar = .current) -> Int {
         let elapsed = calendar.component(.day, from: date) - firstActiveDay + 1
         return min(max(elapsed, 0), daysInMonth(calendar: calendar))

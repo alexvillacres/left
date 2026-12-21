@@ -129,7 +129,9 @@ struct ActivityView: View {
     private func entryDates(for plan: MonthPlan) -> ClosedRange<Date> {
         let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: plan.calendarMonth)!
         let lastDate = min(Date.now, nextMonth.addingTimeInterval(-1))
-        return plan.calendarMonth...max(plan.calendarMonth, lastDate)
+        // Entries can't move before the day the plan started earning.
+        let firstDate = plan.firstActiveDate
+        return firstDate...max(firstDate, lastDate)
     }
 }
 

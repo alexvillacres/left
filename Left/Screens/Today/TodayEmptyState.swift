@@ -15,7 +15,7 @@ struct TodayEmptyState: View {
                     .frame(maxWidth: 288)
                     .accessibilityHidden(true)
 
-                Text("No spending today")
+                Text(isToday ? "No spending today" : "No spending this day")
                     .font(.dmSans(size: 16, weight: .semibold, relativeTo: .headline))
                     .foregroundStyle(.primary)
 

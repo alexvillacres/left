@@ -204,7 +204,8 @@ struct TodayView: View {
         date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    // The days the pill can reach: this plan's month up to today, newest first.
+    // The days the pill can reach: this plan's month from the day the plan
+    // started up to today, newest first.
     private var selectableDays: [Date] {
         guard let plan else { return [] }
         let calendar = Calendar.current
@@ -216,7 +217,7 @@ struct TodayView: View {
                 return nil
             }
             let start = calendar.startOfDay(for: day)
-            return start <= todayStart ? start : nil
+            return start <= todayStart && start >= plan.firstActiveDate ? start : nil
         }
         .reversed()
     }
@@ -259,8 +260,11 @@ struct TodayView: View {
                                               to: calendar.startOfDay(for: displayedDate)),
               adjacentDay <= todayStart else { return nil }
 
-        if planContaining(adjacentDay) != nil {
-            return adjacentDay
+        if let adjacentPlan = planContaining(adjacentDay) {
+            // A plan that started mid-month has no days before its start:
+            // going back crosses to the previous plan, if there is one.
+            if adjacentDay >= adjacentPlan.firstActiveDate { return adjacentDay }
+            if delta > 0 { return adjacentPlan.firstActiveDate }
         }
 
         // A plan is only created when the app runs in a given month. If the app
