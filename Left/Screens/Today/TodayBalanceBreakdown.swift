@@ -147,7 +147,7 @@ struct TodayBalanceModal: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color.leftSheet, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(Color.leftSurface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
     }
