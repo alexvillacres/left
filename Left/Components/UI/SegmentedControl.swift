@@ -24,7 +24,6 @@ struct SegmentedControl<Option: Hashable>: View {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color.leftBackground)
-                            .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
                     }
                 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

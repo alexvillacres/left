@@ -979,3 +979,20 @@ than their total, and itemized bills show up in Plan ready to edit.
 **Constrains:** Setup does not add or name bills; the subhead points to Plan for
 that. Alex removed the "Add expense" row after trying it. Cadence and end dates
 also stay in Plan. Paper design: "O2 · Recurring · v5 A list".
+
+### 046. Depth comes from color, never shadow
+**Date:** 2026-12-21 · **Status:** Active
+**Where:** `AGENTS.md` UI conventions; `Left/Screens/Today/TodayBalanceBreakdown.swift`,
+`Left/Components/UndoBar.swift`, `Left/Components/UI/SegmentedControl.swift`
+
+Layers are told apart by their colors (ground, surface, sheet, scrim), not by
+shadows. The app has no `.shadow`. A card never sits inside another card: the
+balance breakdown draws its own card inline on Today but lies flat inside the
+modal. Overlays such as the balance modal fade in and out instead of sliding up.
+
+**Why:** Alex found the breakdown modal's shadow and its card-in-a-card busy,
+and the slide-up out of character. Flat color layers match the greyscale,
+Swiss-leaning visual system.
+
+**Constrains:** Remove shadows rather than soften them. If a layer doesn't
+separate without one, change its color.

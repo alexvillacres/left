@@ -107,6 +107,10 @@ carriedIn        = carriedGross − carriedAllocated
 - Organize around Today, Activity, and Plan. Settings is a utility destination.
   The bottom tab bar is navigation only. The + button lives on Today and only
   logs spending; other screens add through their own rows.
+- Depth comes from color only, never shadow. Separate layers with ground,
+  surface, sheet and scrim colors; do not add `.shadow`. Do not nest a card
+  inside a card: content inside a sheet or modal sits directly on it. Overlays
+  fade in and out; they never slide up. See DECISIONS 046.
 - Use DM Sans through existing font helpers, semantic palette colors, shared
   spacing, and monospaced digits for changing amounts. Do not restore the old
   teal hero, calendar, or spending meter.

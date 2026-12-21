@@ -6,6 +6,9 @@ struct TodayBalanceBreakdown: View {
     let day: BalanceDay
     /// Offered only on today, when something is left to move.
     var onSetAside: (() -> Void)? = nil
+    /// Draws its own card. Off inside the modal, which is already the card:
+    /// a card nested in a card reads as clutter.
+    var isCard = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isToday: Bool { Calendar.current.isDateInToday(day.date) }
@@ -37,8 +40,8 @@ struct TodayBalanceBreakdown: View {
             }
         }
         .foregroundStyle(Color.leftTextSecondary)
-        .padding(AppSpacing.lg)
-        .background(Color.leftNeutralFill.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+        .padding(isCard ? AppSpacing.lg : 0)
+        .background(isCard ? Color.leftNeutralFill.opacity(0.5) : .clear, in: RoundedRectangle(cornerRadius: 16))
     }
 
     // Moves money out of what's left without logging it as spending.
@@ -85,7 +88,8 @@ struct TodayBalanceBreakdown: View {
 
 /// The breakdown as a centered modal card over a dimmed screen, opened from
 /// the dial's amount. Presented in a full-screen cover without the system
-/// slide; it fades and scales itself in and out. Tapping the dimmed area,
+/// slide; it fades itself in and out. Depth comes from the scrim and the
+/// card's color, never a shadow. Tapping the dimmed area,
 /// the close button, or Escape closes it.
 struct TodayBalanceModal: View {
     let day: BalanceDay
@@ -117,11 +121,10 @@ struct TodayBalanceModal: View {
             card
                 .padding(.horizontal, AppSpacing.lg)
                 .opacity(isShown ? 1 : 0)
-                .scaleEffect(isShown || reduceMotion ? 1 : 0.94)
         }
         .presentationBackground(.clear)
         .onAppear {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) {
+            withAnimation(.easeOut(duration: reduceMotion ? 0.15 : 0.25)) {
                 isShown = true
             }
         }
@@ -146,14 +149,13 @@ struct TodayBalanceModal: View {
                 }
                 TodayBalanceBreakdown(day: day, onSetAside: onSetAside.map { mark in
                     { mark(); close() }
-                })
+                }, isCard: false)
             }
             .padding(AppSpacing.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
         .fixedSize(horizontal: false, vertical: true)
         .background(Color.leftSheet, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 24, y: 8)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
     }

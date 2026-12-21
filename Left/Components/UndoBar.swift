@@ -127,6 +127,5 @@ struct UndoBar: View {
         .padding(.vertical, AppSpacing.xxs)
         .frame(minHeight: minHeight)
         .background(Color.leftAccent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
     }
 }
