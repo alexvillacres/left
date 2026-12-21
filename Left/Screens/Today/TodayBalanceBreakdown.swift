@@ -44,18 +44,18 @@ struct TodayBalanceBreakdown: View {
         .background(isCard ? Color.leftNeutralFill.opacity(0.5) : .clear, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    // Moves money out of what's left without logging it as spending. A
-    // quiet text row in the steps' own type and gray, with no fill or icon,
-    // so it reads as one more thing the card offers, not a call to action.
+    // Moves money out of what's left without logging it as spending. Uses
+    // the app's secondary button (setup's Back): neutral fill, ink label.
     private func setAsideButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text("Set some aside")
-                .font(.dmSansSupporting())
-                .foregroundStyle(Color.leftTextSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                .font(.dmSans(size: 16, weight: .medium))
+                .foregroundStyle(Color.leftAccent)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Color.leftNeutralFill, in: RoundedRectangle(cornerRadius: 14))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OpaqueButtonStyle())
+        .padding(.top, AppSpacing.xs)
         .accessibilityHint("Moves money out of what’s left for savings or a larger purchase, without counting it as spending")
     }
 
