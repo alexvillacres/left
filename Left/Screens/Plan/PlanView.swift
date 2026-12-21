@@ -366,14 +366,14 @@ struct PlanView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if canDeleteIncome {
+            if canDeleteIncome(source) {
                 Button("Delete \(source.name)", image: .iconTrash, role: .destructive) {
                     deleteIncome(source)
                 }
             }
         }
         .accessibilityAction(named: Text("Delete \(source.name)")) {
-            if canDeleteIncome {
+            if canDeleteIncome(source) {
                 deleteIncome(source)
             }
         }
@@ -721,7 +721,7 @@ struct PlanView: View {
             ListRowRemoveButton(accessibilityLabel: "Remove \(source.name)") {
                 deleteIncome(source)
             }
-            .disabled(!canDeleteIncome)
+            .disabled(!canDeleteIncome(source))
         }
     }
 
@@ -1002,8 +1002,11 @@ struct PlanView: View {
     // Deleting a newly-created plan's final source correctly leaves zero. A
     // lazily migrated current plan still has its dormant legacy fallback, so
     // keep one source until a replacement exists rather than resurrecting it.
-    private var canDeleteIncome: Bool {
-        plan.incomeSources.count > 1 || plan.monthlyIncome <= 0
+    // Removing a source can't leave the month with nothing for daily spending.
+    private func canDeleteIncome(_ source: IncomeSource) -> Bool {
+        guard plan.incomeSources.count > 1 || plan.monthlyIncome <= 0 else { return false }
+        let amount = source.covers(month: plan.calendarMonth) ? source.amount : 0
+        return !plan.leavesNoSpending(plan.projectedSpendable(income: plan.incomeTotal - amount))
     }
 
     private func expenseBillingDescription(_ expense: FixedExpense) -> String {

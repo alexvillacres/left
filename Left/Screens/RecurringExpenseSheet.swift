@@ -54,7 +54,18 @@ struct RecurringExpenseSheet: View {
     }
     private var draftAmount: Decimal { parsedAmount ?? 0 }
     private var trimmedName: String { draftName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !trimmedName.isEmpty && parsedAmount != nil }
+    private var canSave: Bool { !trimmedName.isEmpty && parsedAmount != nil && !leavesNoSpending }
+
+    // This month's plan with the draft in place of the expense being edited.
+    private var leavesNoSpending: Bool {
+        guard parsedAmount != nil, !plan.needsIncomeSetup else { return false }
+        let month = plan.calendarMonth
+        let existing = expense.map { $0.covers(month: month) ? $0.monthlyAmount : 0 } ?? 0
+        let startsByNow = startsOn.map { $0 <= month } ?? true
+        let endsAfterNow = draftEndsAfter.map { month <= $0 } ?? true
+        let draft = startsByNow && endsAfterNow ? draftAmount / draftCadence.divisorToMonthly : 0
+        return plan.leavesNoSpending(plan.projectedSpendable(fixed: plan.fixedTotal - existing + draft))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,6 +99,13 @@ struct RecurringExpenseSheet: View {
                             .foregroundStyle(Color.leftTextTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, AppSpacing.xxs)
+                        if leavesNoSpending {
+                            Text("That leaves nothing for daily spending this month.")
+                                .font(.dmSans(.footnote, weight: .medium))
+                                .foregroundStyle(Color.leftFeedbackNegative)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, AppSpacing.xxs)
+                        }
                         endDateRow
                         VStack(spacing: AppSpacing.sm) {
                             yearStepper

@@ -52,7 +52,21 @@ struct IncomeSheet: View {
         return value
     }
     private var trimmedName: String { draftName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !trimmedName.isEmpty && parsedAmount != nil }
+    private var canSave: Bool { !trimmedName.isEmpty && parsedAmount != nil && !leavesNoSpending }
+
+    private var removalLeavesNoSpending: Bool {
+        guard let source, source.covers(month: plan.calendarMonth) else { return false }
+        return plan.leavesNoSpending(plan.projectedSpendable(income: plan.incomeTotal - source.amount))
+    }
+
+    // This month's plan with the draft in place of the source being edited.
+    // Filling in a missing amount counts too: it has to cover the plan.
+    private var leavesNoSpending: Bool {
+        guard parsedAmount != nil else { return false }
+        let existing = source.map { $0.covers(month: plan.calendarMonth) ? $0.amount : 0 } ?? 0
+        let projected = plan.projectedSpendable(income: plan.incomeTotal - existing + draftAmount)
+        return projected <= 0 && (projected < plan.monthlySpendable || plan.needsIncomeSetup)
+    }
     private var monthName: String { plan.calendarMonth.formatted(.dateTime.month(.wide)) }
     private var previousAmount: Decimal? {
         guard let source, source.needsMonthlyAmount,
@@ -108,6 +122,14 @@ struct IncomeSheet: View {
                         .foregroundStyle(Color.leftTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if leavesNoSpending {
+                    Text("That isn’t enough to cover your recurring expenses and savings.")
+                        .font(.dmSans(.footnote, weight: .medium))
+                        .foregroundStyle(Color.leftFeedbackNegative)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                }
                 HStack(spacing: 12) {
                     if source != nil {
                         Button { showsDeleteConfirmation = true } label: {
@@ -116,6 +138,8 @@ struct IncomeSheet: View {
                                 .background(Color.leftTrack, in: RoundedRectangle(cornerRadius: 14))
                         }
                         .accessibilityLabel("Remove income source")
+                        .disabled(removalLeavesNoSpending)
+                        .opacity(removalLeavesNoSpending ? 0.5 : 1)
                     }
                     Button(action: save) {
                         Text("Save")

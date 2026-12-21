@@ -1009,3 +1009,21 @@ crossed zero.
 **Why:** The tomorrow line is the one calm fact that going over is recoverable.
 "This came out of the days that followed." on past days and "This comes out of
 January." on the last day added words without telling anyone what to expect.
+
+### 048. Plan can't leave nothing for daily spending
+**Date:** 2026-12-21 · **Status:** Active
+**Where:** `Left/BudgetModel.swift` — `projectedSpendable`, `leavesNoSpending`;
+`IncomeSheet`, `RecurringExpenseSheet`, `SavingsGoalSheet`, `PlanView.canDeleteIncome`
+
+Onboarding's rule now holds in Plan too. An edit to income, a recurring expense or
+a savings goal, or removing an income source, can't be saved if it leaves this
+month's spendable money at $0 or below. The sheet says why under the amount and
+disables Save. A plan that is already at or below zero (from older data) can
+still be edited toward positive.
+
+**Why:** Left is built on having money to spend each day; income is the point.
+Designing for a negative daily rate would break the app's premise, so the app
+simply doesn't let a plan get there.
+
+**Constrains:** Don't design states for negative spendable. New plan editors
+check `leavesNoSpending` before saving.

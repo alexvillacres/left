@@ -60,7 +60,14 @@ struct SavingsGoalSheet: View {
 
     private var draftValue: Decimal { parsedValue ?? 0 }
     private var trimmedName: String { draftName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !trimmedName.isEmpty && parsedValue != nil }
+    private var canSave: Bool { !trimmedName.isEmpty && parsedValue != nil && !leavesNoSpending }
+
+    // This month's plan with the draft in place of the goal being edited.
+    private var leavesNoSpending: Bool {
+        guard parsedValue != nil, !plan.needsIncomeSetup else { return false }
+        let existing = goal?.resolvedAmount(income: plan.incomeTotal) ?? 0
+        return plan.leavesNoSpending(plan.projectedSpendable(savings: plan.savingsAmount - existing + resolvedAmount))
+    }
     private var monthName: String { plan.calendarMonth.formatted(.dateTime.month(.wide)) }
     private var resolvedAmount: Decimal {
         mode == .amount ? draftValue : (max(0, plan.incomeTotal) * draftValue / 100).roundedToCents()
@@ -121,6 +128,15 @@ struct SavingsGoalSheet: View {
                     .foregroundStyle(Color.leftTextTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, AppSpacing.xxs)
+                }
+                if leavesNoSpending {
+                    Text("That leaves nothing for daily spending this month.")
+                        .font(.dmSans(.footnote, weight: .medium))
+                        .foregroundStyle(Color.leftFeedbackNegative)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, AppSpacing.xxs)
+                        .padding(.top, AppSpacing.sm)
                 }
                 actions.padding(.top, AppSpacing.lg)
             }

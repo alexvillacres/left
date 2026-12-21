@@ -616,6 +616,21 @@ extension MonthPlan {
         incomeTotal - fixedTotal - savingsAmount
     }
 
+    // Spendable if an editor's draft replaced some of the plan's totals.
+    // Savings follow the draft income, so percent goals scale with it.
+    func projectedSpendable(income: Decimal? = nil, fixed: Decimal? = nil,
+                            savings: Decimal? = nil) -> Decimal {
+        let income = income ?? incomeTotal
+        return income - (fixed ?? fixedTotal) - (savings ?? savingsAmount(for: income))
+    }
+
+    // Onboarding's rule, applied to every Plan editor: income is the point
+    // of the plan, so no change may leave the month with nothing for daily
+    // spending. A plan already at or below zero can still be edited upward.
+    func leavesNoSpending(_ projected: Decimal) -> Bool {
+        projected <= 0 && projected < monthlySpendable
+    }
+
     var firstActiveDay: Int {
         let calendar = Calendar.current
         let days = daysInMonth(calendar: calendar)
