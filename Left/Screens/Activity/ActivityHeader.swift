@@ -39,21 +39,21 @@ struct ActivityHeader: View {
                                            onNext: onNext)
                 ) {
                     PeriodPill(
-                        label: plan.monthStart.formatted(.dateTime.month(.abbreviated).year()),
+                        label: plan.calendarMonth.formatted(.dateTime.month(.abbreviated).year()),
                         isEnabled: plans.count > 1,
                         cornerRadius: AppSpacing.xs,
-                        accessibilityLabel: "Month, \(plan.monthStart.formatted(.dateTime.month(.wide).year()))",
+                        accessibilityLabel: "Month, \(plan.calendarMonth.formatted(.dateTime.month(.wide).year()))",
                         accessibilityHint: "Choose another month"
                     ) {
                         ForEach(plans) { candidate in
                             Button {
                                 onSelect(candidate)
                             } label: {
-                                if candidate.monthStart == plan.monthStart {
-                                    Label(candidate.monthStart.formatted(.dateTime.month(.wide).year()),
+                                if candidate.calendarMonth == plan.calendarMonth {
+                                    Label(candidate.calendarMonth.formatted(.dateTime.month(.wide).year()),
                                           image: "IconCheckmark")
                                 } else {
-                                    Text(candidate.monthStart, format: .dateTime.month(.wide).year())
+                                    Text(candidate.calendarMonth, format: .dateTime.month(.wide).year())
                                 }
                             }
                         }

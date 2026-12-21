@@ -29,8 +29,8 @@ struct RecurringExpenseSheet: View {
 
     private let calendar = Calendar.current
     // The new editor changes the end month only. Preserve existing start dates.
-    private var startsOn: Date? { expense?.startsOn }
-    private var startMonth: Date { startsOn ?? plan.monthStart }
+    private var startsOn: Date? { expense?.startsOn.map(Calendar.current.leftMonth(ofStored:)) }
+    private var startMonth: Date { startsOn ?? plan.calendarMonth }
     private var minimumYear: Int { calendar.component(.year, from: startMonth) }
 
     init(plan: MonthPlan, expense: FixedExpense? = nil) {
@@ -41,8 +41,8 @@ struct RecurringExpenseSheet: View {
             $0.amount.formatted(.number.precision(.fractionLength(0...2)))
         } ?? "")
         _draftCadence = State(initialValue: expense?.effectiveCadence ?? .monthly)
-        _draftEndsAfter = State(initialValue: expense?.endsAfter)
-        _gridYear = State(initialValue: Calendar.current.component(.year, from: expense?.endsAfter ?? expense?.startsOn ?? plan.monthStart))
+        _draftEndsAfter = State(initialValue: expense?.endsAfter.map(Calendar.current.leftMonth(ofStored:)))
+        _gridYear = State(initialValue: Calendar.current.component(.year, from: expense?.endsAfter ?? expense?.startsOn ?? plan.calendarMonth))
     }
 
     private var parsedAmount: Decimal? {

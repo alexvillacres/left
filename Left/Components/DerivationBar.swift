@@ -39,7 +39,7 @@ struct DerivationBar: View {
     var body: some View {
         Group {
             if needsIncomeSetup {
-                Text("Set \(plan.monthStart.formatted(.dateTime.month(.wide))) income to calculate your daily allowance.")
+                Text("Set \(plan.calendarMonth.formatted(.dateTime.month(.wide))) income to calculate your daily allowance.")
                     .font(.dmSansSupporting())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -150,7 +150,7 @@ struct DerivationBar: View {
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             PlanSheetHeader(
                 title: "Your daily amount",
-                subtitle: "How \(plan.monthStart.formatted(.dateTime.month(.wide).year())) income is divided"
+                subtitle: "How \(plan.calendarMonth.formatted(.dateTime.month(.wide).year())) income is divided"
             )
 
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
@@ -162,7 +162,7 @@ struct DerivationBar: View {
                           color: spendable > 0 ? Color.leftPlanSpendable : Color.leftFeedbackNegative)
 
                 AdaptiveValuePair {
-                    Text("Days in \(plan.monthStart.formatted(.dateTime.month(.wide)))")
+                    Text("Days in \(plan.calendarMonth.formatted(.dateTime.month(.wide)))")
                 } value: {
                     Text("÷ \(days)")
                         .monospacedDigit()

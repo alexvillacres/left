@@ -924,3 +924,41 @@ ties the first moment to the icon, and the lift reads like an iOS reveal.
 asset, same image at natural size, centered ignoring safe areas), or the
 handoff will visibly jump. Alex asked for the 0.2 s rest on the mark (it felt
 jerky without it); keep any added hold that short.
+
+### 044. A continuing month starts on the 1st
+**Date:** 2026-12-21 · **Status:** Active · **Amends:** 025
+**Where:** `Left/BudgetModel.swift` — `MonthPlan.clone(for:)`
+
+A plan copied from the previous month is dated from the 1st of its month, so it
+earns allowance from day 1 however late in the month the app first opens.
+
+**Why:** `clone` used the initializer's default `createdAt: .now`. Someone who
+first opened Left on January 3 earned allowance only from the 3rd and lost the
+1st and 2nd. 025's mid-month start was meant only for a person's first plan.
+
+**Constrains:** Only a first plan, made during onboarding, may start mid-month.
+Plans already cloned before this change keep their stored `createdAt`.
+
+### 045. A plan's month is read time-zone-safely
+**Date:** 2026-12-21 · **Status:** Active · **Amends:** 002, 025
+**Where:** `Left/BudgetModel.swift` — `Calendar.leftMonth(ofStored:)`,
+`MonthPlan.calendarMonth`, `MonthWindowCovering.covers(month:)`; every view that
+matches a plan to a date
+
+Stored month boundaries (`monthStart`, `startsOn`, `endsAfter`) stay as they are:
+midnight on the 1st in the time zone where they were saved. Code reads them
+through `leftMonth(ofStored:)`, which looks two weeks into the month and returns
+the 1st at midnight in the current time zone. Views and budget math use
+`plan.calendarMonth` instead of `plan.monthStart` wherever a plan meets a date,
+a label or another plan.
+
+**Why:** After a move west, midnight on December 1 in New York is November 30
+in Los Angeles. Matching by the stored moment made December's plan look like
+November's, so launch made a second December plan, and the day count used
+November's 30 days.
+
+**Constrains:** Keep `monthStart` as the stored, unique, sorted key; don't
+rewrite stored values. New code compares months through `calendarMonth` or
+`leftMonth(ofStored:)`, never through `monthStart` directly. Month pickers must
+keep producing the 1st of a month. A store that already holds two plans for one
+month is not merged.

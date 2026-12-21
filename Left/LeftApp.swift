@@ -339,7 +339,7 @@ struct AppRoot: View {
                     opensPlanIncome = false
                 }, opensIncome: opensPlanIncome, onResetDemo: demoResetAction)
             }
-            .id(plan.monthStart)
+            .id(plan.calendarMonth)
         } else {
             Text("No plan yet")
                 .foregroundStyle(.secondary)
@@ -348,11 +348,11 @@ struct AppRoot: View {
 
     private var selectedPlan: MonthPlan? {
         guard let browsedMonth else { return nil }
-        return allPlans.first { $0.monthStart == browsedMonth }
+        return allPlans.first { $0.calendarMonth == browsedMonth }
     }
 
     private var currentPlan: MonthPlan? {
-        allPlans.first { Calendar.current.isDate($0.monthStart, equalTo: currentMonthStart, toGranularity: .month) }
+        allPlans.first { Calendar.current.isDate($0.calendarMonth, equalTo: currentMonthStart, toGranularity: .month) }
     }
 
     private var currentMonthStart: Date {
@@ -471,8 +471,8 @@ struct AppRoot: View {
     // chain fixes itself if that month later becomes the current plan.
     private func reconcileCarryover(into plan: MonthPlan) {
         let previous = allPlans
-            .filter { $0.monthStart < plan.monthStart }
-            .max { $0.monthStart < $1.monthStart }
+            .filter { $0.calendarMonth < plan.calendarMonth }
+            .max { $0.calendarMonth < $1.calendarMonth }
         let carriedGross = previous?.endingSurplus() ?? 0
         guard plan.carriedGross != carriedGross else { return }
         plan.carriedGross = carriedGross

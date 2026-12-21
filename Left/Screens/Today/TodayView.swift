@@ -202,10 +202,10 @@ struct TodayView: View {
         guard let plan else { return [] }
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: .now)
-        guard let range = calendar.range(of: .day, in: .month, for: plan.monthStart) else { return [] }
+        guard let range = calendar.range(of: .day, in: .month, for: plan.calendarMonth) else { return [] }
 
         return range.compactMap { offset -> Date? in
-            guard let day = calendar.date(byAdding: .day, value: offset - 1, to: plan.monthStart) else {
+            guard let day = calendar.date(byAdding: .day, value: offset - 1, to: plan.calendarMonth) else {
                 return nil
             }
             let start = calendar.startOfDay(for: day)
@@ -262,11 +262,11 @@ struct TodayView: View {
         let adjacentMonthStart = calendar.leftMonthStart(for: adjacentDay)
         if delta < 0 {
             guard let previousPlan = plans
-                .filter({ $0.monthStart < adjacentMonthStart })
-                .max(by: { $0.monthStart < $1.monthStart }),
+                .filter({ $0.calendarMonth < adjacentMonthStart })
+                .max(by: { $0.calendarMonth < $1.calendarMonth }),
                   let nextMonth = calendar.date(byAdding: .month,
                                                 value: 1,
-                                                to: previousPlan.monthStart),
+                                                to: previousPlan.calendarMonth),
                   let lastDay = calendar.date(byAdding: .day, value: -1, to: nextMonth) else {
                 return nil
             }
@@ -274,14 +274,14 @@ struct TodayView: View {
         }
 
         return plans
-            .filter({ $0.monthStart > adjacentMonthStart && $0.monthStart <= todayStart })
-            .min(by: { $0.monthStart < $1.monthStart })?
-            .monthStart
+            .filter({ $0.calendarMonth > adjacentMonthStart && $0.calendarMonth <= todayStart })
+            .min(by: { $0.calendarMonth < $1.calendarMonth })?
+            .calendarMonth
     }
 
     private func planContaining(_ date: Date) -> MonthPlan? {
         plans.first {
-            Calendar.current.isDate($0.monthStart, equalTo: date, toGranularity: .month)
+            Calendar.current.isDate($0.calendarMonth, equalTo: date, toGranularity: .month)
         }
     }
 
@@ -504,7 +504,7 @@ struct TodayView: View {
     }
 
     private func incomeSetup(_ plan: MonthPlan) -> some View {
-        let month = plan.monthStart.formatted(.dateTime.month(.wide))
+        let month = plan.calendarMonth.formatted(.dateTime.month(.wide))
         // Match the spacing used by other headline supporting lines.
         return VStack(spacing: AppSpacing.sm) {
             (Text("$–") + Text(" left").font(.dmSans(size: heroSize * 2 / 3, relativeTo: .largeTitle)))
@@ -512,7 +512,7 @@ struct TodayView: View {
                 .foregroundStyle(Color.leftTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Daily balance unavailable, income incomplete")
-            if Calendar.current.isDate(plan.monthStart, equalTo: .now, toGranularity: .month) {
+            if Calendar.current.isDate(plan.calendarMonth, equalTo: .now, toGranularity: .month) {
                 Button(action: onSetUpIncome) {
                     HStack(spacing: AppSpacing.xs) {
                         Text("Add \(month) income")

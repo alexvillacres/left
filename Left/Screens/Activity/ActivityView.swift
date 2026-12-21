@@ -23,7 +23,7 @@ struct ActivityView: View {
 
     private var plan: MonthPlan? {
         let target = browsedMonth ?? Calendar.current.leftMonthStart(for: .now)
-        return plans.first { Calendar.current.isDate($0.monthStart, equalTo: target, toGranularity: .month) }
+        return plans.first { Calendar.current.isDate($0.calendarMonth, equalTo: target, toGranularity: .month) }
             ?? plans.first
     }
 
@@ -85,7 +85,7 @@ struct ActivityView: View {
     private func spendingDays(in plan: MonthPlan) -> [ActivitySpendingDay] {
         let calendar = Calendar.current
         let inMonth: (Date) -> Bool = {
-            calendar.isDate($0, equalTo: plan.monthStart, toGranularity: .month)
+            calendar.isDate($0, equalTo: plan.calendarMonth, toGranularity: .month)
         }
         let transactions = Dictionary(grouping: plan.transactions.filter { inMonth($0.date) }) {
             calendar.startOfDay(for: $0.date)
@@ -108,10 +108,10 @@ struct ActivityView: View {
     }
 
     private func select(_ target: MonthPlan) {
-        guard target.monthStart != plan?.monthStart else { return }
+        guard target.calendarMonth != plan?.calendarMonth else { return }
         withAnimation(reduceMotion ? nil : .spring(duration: 0.4)) {
-            browsedMonth = Calendar.current.isDate(target.monthStart, equalTo: .now, toGranularity: .month)
-                ? nil : target.monthStart
+            browsedMonth = Calendar.current.isDate(target.calendarMonth, equalTo: .now, toGranularity: .month)
+                ? nil : target.calendarMonth
         }
         HapticFeedback.lightImpact()
     }
@@ -127,9 +127,9 @@ struct ActivityView: View {
     }
 
     private func entryDates(for plan: MonthPlan) -> ClosedRange<Date> {
-        let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: plan.monthStart)!
+        let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: plan.calendarMonth)!
         let lastDate = min(Date.now, nextMonth.addingTimeInterval(-1))
-        return plan.monthStart...max(plan.monthStart, lastDate)
+        return plan.calendarMonth...max(plan.calendarMonth, lastDate)
     }
 }
 

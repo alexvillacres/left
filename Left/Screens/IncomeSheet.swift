@@ -53,11 +53,11 @@ struct IncomeSheet: View {
     }
     private var trimmedName: String { draftName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool { !trimmedName.isEmpty && parsedAmount != nil }
-    private var monthName: String { plan.monthStart.formatted(.dateTime.month(.wide)) }
+    private var monthName: String { plan.calendarMonth.formatted(.dateTime.month(.wide)) }
     private var previousAmount: Decimal? {
         guard let source, source.needsMonthlyAmount,
-              let previousMonth = Calendar.current.date(byAdding: .month, value: -1, to: plan.monthStart),
-              let previousPlan = plans.first(where: { Calendar.current.isDate($0.monthStart, equalTo: previousMonth, toGranularity: .month) }) else { return nil }
+              let previousMonth = Calendar.current.date(byAdding: .month, value: -1, to: plan.calendarMonth),
+              let previousPlan = plans.first(where: { Calendar.current.isDate($0.calendarMonth, equalTo: previousMonth, toGranularity: .month) }) else { return nil }
         // Monthly snapshots predate shared source IDs. Only suggest an unambiguous name match.
         let matches = previousPlan.incomeSources.filter { $0.name == source.name }
         return matches.count == 1 ? matches.first?.amount : nil

@@ -40,7 +40,7 @@ struct SetAsideView: View {
     // Measured against the balance now, or at the end of a past month, so an
     // edit can never take a later day below zero.
     private var limit: Decimal {
-        let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: plan.monthStart)!
+        let nextMonth = Calendar.current.date(byAdding: .month, value: 1, to: plan.calendarMonth)!
         let checkpoint = min(Date.now, nextMonth.addingTimeInterval(-1))
         return plan.setAsideLimit(on: max(checkpoint, date), editing: setAside)
     }

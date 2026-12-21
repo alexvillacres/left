@@ -39,14 +39,14 @@ struct PlanView: View {
     @FocusState private var isMoneyFieldFocused: Bool
     private let detailTotalSize: CGFloat = 44
 
-    private var monthName: String { plan.monthStart.formatted(.dateTime.month(.wide)) }
+    private var monthName: String { plan.calendarMonth.formatted(.dateTime.month(.wide)) }
     private var canEditPlan: Bool {
-        isOnboarding || Calendar.current.isDate(plan.monthStart, equalTo: .now, toGranularity: .month)
+        isOnboarding || Calendar.current.isDate(plan.calendarMonth, equalTo: .now, toGranularity: .month)
     }
 
     private var orderedPlans: [MonthPlan] {
-        availablePlans.filter { $0.monthStart <= Calendar.current.leftMonthStart(for: .now) }
-            .sorted { $0.monthStart < $1.monthStart }
+        availablePlans.filter { $0.calendarMonth <= Calendar.current.leftMonthStart(for: .now) }
+            .sorted { $0.calendarMonth < $1.calendarMonth }
     }
 
     var body: some View {
@@ -179,17 +179,17 @@ struct PlanView: View {
     }
 
     private func stepMonth(_ delta: Int) {
-        if let target = adjacentPlan(delta) { selectMonth(target.monthStart) }
+        if let target = adjacentPlan(delta) { selectMonth(target.calendarMonth) }
     }
 
     private func adjacentPlan(_ delta: Int) -> MonthPlan? {
-        guard let index = orderedPlans.firstIndex(where: { $0.monthStart == plan.monthStart }),
+        guard let index = orderedPlans.firstIndex(where: { $0.calendarMonth == plan.calendarMonth }),
               orderedPlans.indices.contains(index + delta) else { return nil }
         return orderedPlans[index + delta]
     }
 
     private func selectMonth(_ month: Date) {
-        guard month != plan.monthStart else { return }
+        guard month != plan.calendarMonth else { return }
         onSelectMonth?(month)
         HapticFeedback.lightImpact()
     }
@@ -309,7 +309,7 @@ struct PlanView: View {
                         .animation(reduceMotion ? nil : .spring(duration: 0.4), value: total)
                         .accessibilityElement(children: .combine)
 
-                    Text("\(plan.monthStart.formatted(.dateTime.month(.wide).year()))\(canEditPlan ? "" : " · Read only")")
+                    Text("\(plan.calendarMonth.formatted(.dateTime.month(.wide).year()))\(canEditPlan ? "" : " · Read only")")
                         .font(.dmSans(.subheadline))
                         .foregroundStyle(Color.leftTextSecondary)
                         .multilineTextAlignment(.center)
@@ -349,7 +349,7 @@ struct PlanView: View {
     // MARK: - Income
 
     private func incomeEditorRow(_ source: IncomeSource) -> some View {
-        let startsLater = source.startsOn.map { $0 > plan.monthStart } ?? false
+        let startsLater = source.startsOn.map { Calendar.current.leftMonth(ofStored: $0) > plan.calendarMonth } ?? false
         let amount = source.amount.formatted(wholeDollarFormat)
 
         return Button {
@@ -391,7 +391,7 @@ struct PlanView: View {
     }
 
     private func incomeNote(for source: IncomeSource) -> String {
-        if let end = source.endsAfter, end <= plan.monthStart { return "Ends in \(monthName)" }
+        if let end = source.endsAfter.map(Calendar.current.leftMonth(ofStored:)), end <= plan.calendarMonth { return "Ends in \(monthName)" }
         return source.carriesAmountForward ? "Repeats monthly" : "Asks each month"
     }
 
@@ -404,7 +404,7 @@ struct PlanView: View {
     // MARK: - Fixed expenses
 
     private func fixedExpenseEditorRow(_ expense: FixedExpense) -> some View {
-        let startsLater = expense.startsOn.map { $0 > plan.monthStart } ?? false
+        let startsLater = expense.startsOn.map { Calendar.current.leftMonth(ofStored: $0) > plan.calendarMonth } ?? false
         let subtitle = windowNote(startsOn: expense.startsOn, endsAfter: expense.endsAfter)
         let amount = expense.monthlyAmount.formatted(wholeDollarFormat)
 
@@ -1036,10 +1036,12 @@ struct PlanView: View {
     }
 
     private func windowNote(startsOn: Date?, endsAfter: Date?) -> String? {
-        if let startsOn, startsOn > plan.monthStart {
+        let startsOn = startsOn.map(Calendar.current.leftMonth(ofStored:))
+        let endsAfter = endsAfter.map(Calendar.current.leftMonth(ofStored:))
+        if let startsOn, startsOn > plan.calendarMonth {
             return "Starts \(startsOn.formatted(.dateTime.month(.abbreviated).year()))"
         }
-        if let endsAfter, endsAfter > plan.monthStart {
+        if let endsAfter, endsAfter > plan.calendarMonth {
             return "Through \(endsAfter.formatted(.dateTime.month(.abbreviated).year()))"
         }
         return nil

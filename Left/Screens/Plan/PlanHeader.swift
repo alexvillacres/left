@@ -25,21 +25,21 @@ struct PlanHeader: View {
                                        onNext: onNext)
             ) {
                 PeriodPill(
-                    label: plan.monthStart.formatted(.dateTime.month(.abbreviated).year()),
+                    label: plan.calendarMonth.formatted(.dateTime.month(.abbreviated).year()),
                     isEnabled: true,
                     cornerRadius: AppSpacing.xs,
-                    accessibilityLabel: "Plan month, \(plan.monthStart.formatted(.dateTime.month(.wide).year()))",
+                    accessibilityLabel: "Plan month, \(plan.calendarMonth.formatted(.dateTime.month(.wide).year()))",
                     accessibilityHint: "Choose a plan month or open Settings"
                 ) {
                     ForEach(plans.reversed()) { candidate in
                         Button {
-                            onSelect(candidate.monthStart)
+                            onSelect(candidate.calendarMonth)
                         } label: {
-                            if candidate.monthStart == plan.monthStart {
-                                Label(candidate.monthStart.formatted(.dateTime.month(.wide).year()),
+                            if candidate.calendarMonth == plan.calendarMonth {
+                                Label(candidate.calendarMonth.formatted(.dateTime.month(.wide).year()),
                                       image: "IconCheckmark")
                             } else {
-                                Text(candidate.monthStart, format: .dateTime.month(.wide).year())
+                                Text(candidate.calendarMonth, format: .dateTime.month(.wide).year())
                             }
                         }
                     }

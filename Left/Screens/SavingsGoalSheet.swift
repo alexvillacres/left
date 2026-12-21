@@ -61,7 +61,7 @@ struct SavingsGoalSheet: View {
     private var draftValue: Decimal { parsedValue ?? 0 }
     private var trimmedName: String { draftName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool { !trimmedName.isEmpty && parsedValue != nil }
-    private var monthName: String { plan.monthStart.formatted(.dateTime.month(.wide)) }
+    private var monthName: String { plan.calendarMonth.formatted(.dateTime.month(.wide)) }
     private var resolvedAmount: Decimal {
         mode == .amount ? draftValue : (max(0, plan.incomeTotal) * draftValue / 100).roundedToCents()
     }

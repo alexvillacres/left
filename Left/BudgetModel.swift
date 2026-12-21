@@ -101,14 +101,17 @@ final class MonthPlan {
     // Each month owns its amounts. Sources that do not repeat keep their name
     // and duration, but need a new amount before the next allowance is shown.
     // The stored cadence values remain unchanged for existing stores/backups.
+    // A continuing plan is active from the 1st, however late in the month the
+    // app first opens. Only a person's very first plan starts mid-month (025).
     func clone(for monthStart: Date) -> MonthPlan {
         let hasLegacyIncomeOnly = incomeSources.isEmpty
+        let targetMonth = Calendar.current.leftMonthStart(for: monthStart)
         let plan = MonthPlan(monthStart: monthStart,
                              monthlyIncome: hasLegacyIncomeOnly ? monthlyIncome : 0,
                              savingsGoal: savingsGoal,
                              savingsPercent: savingsPercent,
-                             incomeCadence: hasLegacyIncomeOnly ? incomeCadence : nil)
-        let targetMonth = Calendar.current.leftMonthStart(for: monthStart)
+                             incomeCadence: hasLegacyIncomeOnly ? incomeCadence : nil,
+                             createdAt: targetMonth)
         let sources = hasLegacyIncomeOnly && monthlyIncome > 0
             ? [IncomeSource(name: "Income", amount: monthlyIncome,
                             cadence: incomeCadence ?? .fixed)]
@@ -138,7 +141,7 @@ final class MonthPlan {
     }
 
     func nextMonth(calendar: Calendar = .current) -> MonthPlan {
-        let start = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let start = calendar.date(byAdding: .month, value: 1, to: calendarMonth)!
         return clone(for: start)
     }
 }
@@ -162,8 +165,15 @@ enum IncomeCadence: String, Codable, CaseIterable, Identifiable {
 }
 
 extension MonthPlan {
+    // The plan's month at midnight on the 1st in the current time zone. Read
+    // this, not the stored monthStart, wherever a plan meets a date, so a
+    // change of time zone never makes December look like November.
+    var calendarMonth: Date {
+        Calendar.current.leftMonth(ofStored: monthStart)
+    }
+
     var effectiveCreatedAt: Date {
-        createdAt ?? monthStart
+        createdAt ?? calendarMonth
     }
 
     var needsIncomeSetup: Bool {
@@ -190,13 +200,13 @@ final class IncomeSource {
     var inherited: Bool = false
     var startsOn: Date? {
         didSet {
-            let normalized = startsOn.map { Calendar.current.leftMonthStart(for: $0) }
+            let normalized = startsOn.map { Calendar.current.leftMonth(ofStored: $0) }
             if startsOn != normalized { startsOn = normalized }
         }
     }
     var endsAfter: Date? {
         didSet {
-            let normalized = endsAfter.map { Calendar.current.leftMonthStart(for: $0) }
+            let normalized = endsAfter.map { Calendar.current.leftMonth(ofStored: $0) }
             if endsAfter != normalized { endsAfter = normalized }
         }
     }
@@ -216,8 +226,8 @@ final class IncomeSource {
         self.cadence = cadence
         self.affirmedAt = affirmedAt
         self.inherited = inherited
-        self.startsOn = startsOn.map { Calendar.current.leftMonthStart(for: $0) }
-        self.endsAfter = endsAfter.map { Calendar.current.leftMonthStart(for: $0) }
+        self.startsOn = startsOn.map { Calendar.current.leftMonth(ofStored: $0) }
+        self.endsAfter = endsAfter.map { Calendar.current.leftMonth(ofStored: $0) }
     }
 
     var effectiveCadence: IncomeCadence {
@@ -416,13 +426,13 @@ final class FixedExpense {
     var cadence: ExpenseCadence?
     var startsOn: Date? {
         didSet {
-            let normalized = startsOn.map { Calendar.current.leftMonthStart(for: $0) }
+            let normalized = startsOn.map { Calendar.current.leftMonth(ofStored: $0) }
             if startsOn != normalized { startsOn = normalized }
         }
     }
     var endsAfter: Date? {
         didSet {
-            let normalized = endsAfter.map { Calendar.current.leftMonthStart(for: $0) }
+            let normalized = endsAfter.map { Calendar.current.leftMonth(ofStored: $0) }
             if endsAfter != normalized { endsAfter = normalized }
         }
     }
@@ -438,8 +448,8 @@ final class FixedExpense {
         self.name = name
         self.amount = amount
         self.cadence = cadence
-        self.startsOn = startsOn.map { Calendar.current.leftMonthStart(for: $0) }
-        self.endsAfter = endsAfter.map { Calendar.current.leftMonthStart(for: $0) }
+        self.startsOn = startsOn.map { Calendar.current.leftMonth(ofStored: $0) }
+        self.endsAfter = endsAfter.map { Calendar.current.leftMonth(ofStored: $0) }
     }
 }
 
@@ -450,9 +460,10 @@ protocol MonthWindowCovering {
 
 extension MonthWindowCovering {
     func covers(month: Date) -> Bool {
-        let month = Calendar.current.leftMonthStart(for: month)
-        return startsOn.map { $0 <= month } ?? true
-            && endsAfter.map { month <= $0 } ?? true
+        let calendar = Calendar.current
+        let month = calendar.leftMonthStart(for: month)
+        return startsOn.map { calendar.leftMonth(ofStored: $0) <= month } ?? true
+            && endsAfter.map { month <= calendar.leftMonth(ofStored: $0) } ?? true
     }
 }
 
@@ -578,11 +589,11 @@ enum Category: String, Codable, CaseIterable, Identifiable {
 
 extension MonthPlan {
     var activeIncomeSources: [IncomeSource] {
-        incomeSources.filter { $0.covers(month: monthStart) }
+        incomeSources.filter { $0.covers(month: calendarMonth) }
     }
 
     var activeFixedExpenses: [FixedExpense] {
-        fixedExpenses.filter { $0.covers(month: monthStart) }
+        fixedExpenses.filter { $0.covers(month: calendarMonth) }
     }
 
     // Existing stores remain readable before lazy migration materializes their
@@ -608,9 +619,9 @@ extension MonthPlan {
     var firstActiveDay: Int {
         let calendar = Calendar.current
         let days = daysInMonth(calendar: calendar)
-        let nextMonth = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let nextMonth = calendar.date(byAdding: .month, value: 1, to: calendarMonth)!
 
-        if effectiveCreatedAt < monthStart { return 1 }
+        if effectiveCreatedAt < calendarMonth { return 1 }
         if effectiveCreatedAt >= nextMonth { return days }
         return min(max(calendar.component(.day, from: effectiveCreatedAt), 1), days)
     }
@@ -626,7 +637,7 @@ extension MonthPlan {
         guard !needsIncomeSetup else { return 0 }
         if firstActiveDay == 1 { return monthlySpendable }
         let calendar = Calendar.current
-        let nextMonth = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let nextMonth = calendar.date(byAdding: .month, value: 1, to: calendarMonth)!
         let monthEnd = nextMonth.addingTimeInterval(-1)
         return dailyRate * Decimal(earnedDays(through: monthEnd, calendar: calendar))
     }
@@ -634,7 +645,7 @@ extension MonthPlan {
     // An untouched cushion must survive another boundary, while every transaction
     // still gets the chance to contribute, including one late on the final day.
     func endingSurplus(calendar: Calendar = .current) -> Decimal {
-        let nextMonth = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let nextMonth = calendar.date(byAdding: .month, value: 1, to: calendarMonth)!
         let monthEnd = nextMonth.addingTimeInterval(-1)
         return plannedSpend
             - spent(asOf: monthEnd)
@@ -656,7 +667,7 @@ extension MonthPlan {
     }
 
     func daysInMonth(calendar: Calendar = .current) -> Int {
-        calendar.range(of: .day, in: .month, for: monthStart)?.count ?? 30
+        calendar.range(of: .day, in: .month, for: calendarMonth)?.count ?? 30
     }
 
     var dailyRate: Decimal {
@@ -749,7 +760,7 @@ extension MonthPlan {
             return "This came out of the days that followed."
         }
         guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day.date) else { return "" }
-        guard calendar.isDate(tomorrow, equalTo: monthStart, toGranularity: .month) else {
+        guard calendar.isDate(tomorrow, equalTo: calendarMonth, toGranularity: .month) else {
             return "This comes out of \(tomorrow.formatted(.dateTime.month(.wide)))."
         }
         let balance = (day.remaining + dailyRate).rounded(scale: 2, mode: .bankers)
@@ -799,7 +810,7 @@ extension MonthPlan {
     // exists at month end. Powers the end-of-month summary.
     func projectedSavings(on date: Date = .now, calendar: Calendar = .current) -> Decimal {
         let elapsed = earnedDays(through: date, calendar: calendar)
-        let nextMonth = calendar.date(byAdding: .month, value: 1, to: monthStart)!
+        let nextMonth = calendar.date(byAdding: .month, value: 1, to: calendarMonth)!
         let monthEnd = nextMonth.addingTimeInterval(-1)
         let totalEarned = earnedDays(through: monthEnd,
                                     calendar: calendar)
@@ -814,6 +825,15 @@ extension Calendar {
     func leftMonthStart(for date: Date) -> Date {
         let components = dateComponents([.year, .month], from: date)
         return startOfDay(for: self.date(from: components)!)
+    }
+
+    // A stored month boundary (a plan's monthStart, a window's startsOn or
+    // endsAfter) is midnight on the 1st in whatever time zone it was saved in.
+    // Read in a zone further west, that moment falls on the last day of the
+    // previous month. Two weeks in is the same month in every time zone, so
+    // this names the month that was meant, at midnight here.
+    func leftMonth(ofStored boundary: Date) -> Date {
+        leftMonthStart(for: boundary.addingTimeInterval(14 * 86_400))
     }
 }
 
